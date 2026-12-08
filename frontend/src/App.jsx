@@ -74,27 +74,35 @@ function App() {
     const controller = new AbortController();
     const params = new URLSearchParams({ q: search.trim() });
     if (category !== "All") params.set("category", category);
-    setSearchLoading(true);
-    setSearchError("");
-    fetch(`/api/search/products?${params.toString()}`, { signal: controller.signal })
-      .then(async response => {
-        if (!response.ok) throw new Error(`Search service returned HTTP ${response.status}`);
-        const data = await response.json();
-        if (!Array.isArray(data)) throw new Error("Unexpected search response");
-        return data;
-      })
-      .then(data => setSearchResults(data.map(toCardProduct)))
-      .catch(error => {
-        if (error.name !== "AbortError") {
-          console.error("Product search failed", error);
-          setSearchResults([]);
-          setSearchError("Search is temporarily unavailable. Please try again.");
-        }
-      })
-      .finally(() => {
-        if (!controller.signal.aborted) setSearchLoading(false);
-      });
-    return () => controller.abort();
+
+    // Debounce keystrokes so each character does not trigger a backend request.
+    const timer = window.setTimeout(() => {
+      setSearchLoading(true);
+      setSearchError("");
+      fetch(`/api/search/products?${params.toString()}`, { signal: controller.signal })
+        .then(async response => {
+          if (!response.ok) throw new Error(`Search service returned HTTP ${response.status}`);
+          const data = await response.json();
+          if (!Array.isArray(data)) throw new Error("Unexpected search response");
+          return data;
+        })
+        .then(data => setSearchResults(data.map(toCardProduct)))
+        .catch(error => {
+          if (error.name !== "AbortError") {
+            console.error("Product search failed", error);
+            setSearchResults([]);
+            setSearchError("Search is temporarily unavailable. Please try again.");
+          }
+        })
+        .finally(() => {
+          if (!controller.signal.aborted) setSearchLoading(false);
+        });
+    }, 300);
+
+    return () => {
+      window.clearTimeout(timer);
+      controller.abort();
+    };
   }, [search, category, searchRetry]);
 
   useEffect(() => {
@@ -192,6 +200,7 @@ function App() {
 
   function handleSearchChange(value) {
     setSearch(value);
+    setSearchError("");
     if (!value.trim() && category === "All") {
       setSearchResults(null);
       setSearchError("");
@@ -201,6 +210,7 @@ function App() {
 
   function selectCategory(nextCategory) {
     setCategory(nextCategory);
+    setSearchError("");
     if (nextCategory === "All" && !search.trim()) {
       setSearchResults(null);
       setSearchError("");
