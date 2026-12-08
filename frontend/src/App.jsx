@@ -13,12 +13,20 @@ function toCardProduct(product) {
   return {
     ...product,
     id: product.id ?? product.productId,
-    price: Number(product.price),
-    old: Number(product.old ?? product.price),
-    rating: product.rating ?? "New",
-    image: product.image ?? fallbackImages[product.category] ?? fallbackImages.Home,
+    name: product.name ?? "Unnamed product",
+    description: product.description ?? "",
+    category: product.category ?? "Other",
+    price: Number(product.price ?? 0),
+    stock: Number(product.stock ?? 0),
+    image: product.imageUrl ?? product.image ?? fallbackImages[product.category] ?? fallbackImages.Home,
     tag: product.tag ?? "",
   };
+}
+
+function getProductImageUrl(image) {
+  return image.startsWith("https://") || image.startsWith("http://")
+    ? image
+    : `https://images.unsplash.com/${image}?w=650&q=80`;
 }
 
 function App() {
@@ -320,7 +328,7 @@ function App() {
             {filtered.map(p => (
               <article className="product-card" key={p.id}>
                 <div className="product-image">
-                  <img src={`https://images.unsplash.com/${p.image}?w=650&q=80`} alt={p.name} />
+                  <img src={getProductImageUrl(p.image)} alt={p.name} loading="lazy" decoding="async" />
                   {p.tag && <span className="product-tag">{p.tag}</span>}
                   <button className="heart" title="Save product" onClick={() => setNotice("Wishlist feature coming soon")}>♡</button>
                 </div>
@@ -361,7 +369,7 @@ function App() {
           <div className="drawer-heading"><h2>Your cart ({count})</h2><button onClick={() => setCartOpen(false)}>✕</button></div>
           {cart.length === 0 ? <div className="empty-cart"><span>🛍</span><h3>Your cart is waiting</h3><p>Discover something you love.</p><button className="primary-button" onClick={() => setCartOpen(false)}>Continue shopping</button></div> :
             <><div className="cart-items">{cart.map(item => <div className="cart-item" key={item.id}>
-              <img src={`https://images.unsplash.com/${item.image}?w=180&q=75`} alt={item.name} />
+              <img src={getProductImageUrl(item.image)} alt={item.name} loading="lazy" decoding="async" />
               <div className="cart-item-info"><b>{item.name}</b><strong>₹{item.price.toLocaleString("en-IN")}</strong><div className="quantity"><button onClick={() => changeQty(item.id, -1)}>−</button><span>{item.qty}</span><button onClick={() => changeQty(item.id, 1)}>+</button></div></div>
             </div>)}</div><div className="cart-footer"><div><span>Subtotal</span><strong>₹{total.toLocaleString("en-IN")}</strong></div><small>This demo cart is held only in this page session. Order placement and payment are not connected yet.</small><button className="primary-button" onClick={() => setNotice("Checkout is unavailable. No order or payment was created.")}>Checkout unavailable</button></div></>}
         </aside>
