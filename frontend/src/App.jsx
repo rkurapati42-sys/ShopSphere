@@ -1,18 +1,25 @@
 import { useEffect, useMemo, useState } from "react";
 import "./App.css";
 
-const products = [
-  { id: 1, name: "Wireless Noise Cancelling Headphones", category: "Electronics", price: 2499, old: 3999, rating: 4.8, image: "photo-1505740420928-5e560c06d30e", tag: "BESTSELLER" },
-  { id: 2, name: "Smart Watch Series X", category: "Electronics", price: 3299, old: 4999, rating: 4.6, image: "photo-1523275335684-37898b6baf30", tag: "POPULAR" },
-  { id: 3, name: "Premium Running Sneakers", category: "Fashion", price: 1899, old: 2999, rating: 4.7, image: "photo-1542291026-7eec264c27ff", tag: "SALE" },
-  { id: 4, name: "Minimal Everyday Backpack", category: "Fashion", price: 1299, old: 1999, rating: 4.5, image: "photo-1553062407-98eeb64c6a62", tag: "" },
-  { id: 5, name: "Modern Desk Lamp", category: "Home", price: 999, old: 1499, rating: 4.4, image: "photo-1507473885765-e6ed057f782c", tag: "NEW" },
-  { id: 6, name: "Ceramic Coffee Set", category: "Home", price: 799, old: 1199, rating: 4.6, image: "photo-1514228742587-6b1558fcca3d", tag: "" },
-  { id: 7, name: "Professional Camera", category: "Electronics", price: 42999, old: 49999, rating: 4.9, image: "photo-1516035069371-29a1b244cc32", tag: "PREMIUM" },
-  { id: 8, name: "Classic Sunglasses", category: "Fashion", price: 699, old: 1199, rating: 4.3, image: "photo-1511499767150-a48a237f0083", tag: "" },
-];
-
 const categories = ["All", "Electronics", "Fashion", "Home"];
+
+const fallbackImages = {
+  Electronics: "photo-1505740420928-5e560c06d30e",
+  Fashion: "photo-1542291026-7eec264c27ff",
+  Home: "photo-1507473885765-e6ed057f782c",
+};
+
+function toCardProduct(product) {
+  return {
+    ...product,
+    id: product.id ?? product.productId,
+    price: Number(product.price),
+    old: Number(product.old ?? product.price),
+    rating: product.rating ?? "New",
+    image: product.image ?? fallbackImages[product.category] ?? fallbackImages.Home,
+    tag: product.tag ?? "",
+  };
+}
 
 function App() {
   const [search, setSearch] = useState("");
@@ -30,6 +37,42 @@ function App() {
     password: "",
   });
   const [user, setUser] = useState(null);
+  const [products, setProducts] = useState([]);
+  const [searchResults, setSearchResults] = useState(null);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    fetch("/api/products", { signal: controller.signal })
+      .then(async response => {
+        if (!response.ok) throw new Error("Product catalogue request failed");
+        return response.json();
+      })
+      .then(data => setProducts(data.map(toCardProduct)))
+      .catch(error => {
+        if (error.name !== "AbortError") console.error("Could not load product catalogue", error);
+      });
+    return () => controller.abort();
+  }, []);
+
+  useEffect(() => {
+    if (!search.trim() && category === "All") {
+      setSearchResults(null);
+      return;
+    }
+    const controller = new AbortController();
+    const params = new URLSearchParams({ q: search.trim() });
+    if (category !== "All") params.set("category", category);
+    fetch(`/api/search/products?${params.toString()}`, { signal: controller.signal })
+      .then(async response => {
+        if (!response.ok) throw new Error("Search request failed");
+        return response.json();
+      })
+      .then(data => setSearchResults(data.length ? data.map(toCardProduct) : null))
+      .catch(error => {
+        if (error.name !== "AbortError") setSearchResults(null);
+      });
+    return () => controller.abort();
+  }, [search, category]);
 
   useEffect(() => {
     const token = sessionStorage.getItem("shopsphere_token");
@@ -119,10 +162,10 @@ function App() {
     setNotice("You have been signed out");
   }
 
-  const filtered = useMemo(() => products.filter(p =>
+  const filtered = useMemo(() => searchResults ?? products.filter(p =>
     (category === "All" || p.category === category) &&
     p.name.toLowerCase().includes(search.toLowerCase())
-  ), [category, search]);
+  ), [products, searchResults, category, search]);
 
   const count = cart.reduce((sum, item) => sum + item.qty, 0);
   const total = cart.reduce((sum, item) => sum + item.price * item.qty, 0);
