@@ -13,12 +13,20 @@ function toCardProduct(product) {
   return {
     ...product,
     id: product.id ?? product.productId,
-    price: Number(product.price),
-    old: Number(product.old ?? product.price),
-    rating: product.rating ?? "New",
-    image: product.image ?? fallbackImages[product.category] ?? fallbackImages.Home,
+    name: product.name ?? "Unnamed product",
+    description: product.description ?? "",
+    category: product.category ?? "Other",
+    price: Number(product.price ?? 0),
+    stock: Number(product.stock ?? 0),
+    image: product.imageUrl ?? product.image ?? fallbackImages[product.category] ?? fallbackImages.Home,
     tag: product.tag ?? "",
   };
+}
+
+function getProductImageUrl(image) {
+  return image.startsWith("https://") || image.startsWith("http://")
+    ? image
+    : `https://images.unsplash.com/${image}?w=650&q=80`;
 }
 
 function App() {
@@ -38,7 +46,12 @@ function App() {
   });
   const [user, setUser] = useState(null);
   const [products, setProducts] = useState([]);
+  const [productsLoading, setProductsLoading] = useState(true);
+  const [productsError, setProductsError] = useState("");
   const [searchResults, setSearchResults] = useState(null);
+  const [searchLoading, setSearchLoading] = useState(false);
+  const [searchError, setSearchError] = useState("");
+  const [searchRetry, setSearchRetry] = useState(0);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -47,32 +60,58 @@ function App() {
         if (!response.ok) throw new Error("Product catalogue request failed");
         return response.json();
       })
-      .then(data => setProducts(data.map(toCardProduct)))
+      .then(data => {
+        if (!Array.isArray(data)) throw new Error("Unexpected product catalogue response");
+        setProducts(data.map(toCardProduct));
+        setProductsError("");
+      })
       .catch(error => {
-        if (error.name !== "AbortError") console.error("Could not load product catalogue", error);
+        if (error.name !== "AbortError") {
+          console.error("Could not load product catalogue", error);
+          setProductsError("We couldn't load the catalogue. Please try again.");
+        }
+      })
+      .finally(() => {
+        if (!controller.signal.aborted) setProductsLoading(false);
       });
     return () => controller.abort();
   }, []);
 
   useEffect(() => {
-    if (!search.trim() && category === "All") {
-      setSearchResults(null);
-      return;
-    }
+    if (!search.trim() && category === "All") return;
     const controller = new AbortController();
     const params = new URLSearchParams({ q: search.trim() });
     if (category !== "All") params.set("category", category);
-    fetch(`/api/search/products?${params.toString()}`, { signal: controller.signal })
-      .then(async response => {
-        if (!response.ok) throw new Error("Search request failed");
-        return response.json();
-      })
-      .then(data => setSearchResults(data.length ? data.map(toCardProduct) : null))
-      .catch(error => {
-        if (error.name !== "AbortError") setSearchResults(null);
-      });
-    return () => controller.abort();
-  }, [search, category]);
+
+    // Debounce keystrokes so each character does not trigger a backend request.
+    const timer = window.setTimeout(() => {
+      setSearchLoading(true);
+      setSearchError("");
+      fetch(`/api/search/products?${params.toString()}`, { signal: controller.signal })
+        .then(async response => {
+          if (!response.ok) throw new Error(`Search service returned HTTP ${response.status}`);
+          const data = await response.json();
+          if (!Array.isArray(data)) throw new Error("Unexpected search response");
+          return data;
+        })
+        .then(data => setSearchResults(data.map(toCardProduct)))
+        .catch(error => {
+          if (error.name !== "AbortError") {
+            console.error("Product search failed", error);
+            setSearchResults([]);
+            setSearchError("Search is temporarily unavailable. Please try again.");
+          }
+        })
+        .finally(() => {
+          if (!controller.signal.aborted) setSearchLoading(false);
+        });
+    }, 300);
+
+    return () => {
+      window.clearTimeout(timer);
+      controller.abort();
+    };
+  }, [search, category, searchRetry]);
 
   useEffect(() => {
     const token = sessionStorage.getItem("shopsphere_token");
@@ -162,10 +201,30 @@ function App() {
     setNotice("You have been signed out");
   }
 
-  const filtered = useMemo(() => searchResults ?? products.filter(p =>
-    (category === "All" || p.category === category) &&
-    p.name.toLowerCase().includes(search.toLowerCase())
-  ), [products, searchResults, category, search]);
+  const filtered = useMemo(
+    () => searchResults === null ? products : searchResults,
+    [products, searchResults]
+  );
+
+  function handleSearchChange(value) {
+    setSearch(value);
+    setSearchError("");
+    if (!value.trim() && category === "All") {
+      setSearchResults(null);
+      setSearchError("");
+      setSearchLoading(false);
+    }
+  }
+
+  function selectCategory(nextCategory) {
+    setCategory(nextCategory);
+    setSearchError("");
+    if (nextCategory === "All" && !search.trim()) {
+      setSearchResults(null);
+      setSearchError("");
+      setSearchLoading(false);
+    }
+  }
 
   const count = cart.reduce((sum, item) => sum + item.qty, 0);
   const total = cart.reduce((sum, item) => sum + item.price * item.qty, 0);
@@ -183,7 +242,9 @@ function App() {
 
   function changeQty(id, amount) {
     setCart(current => current
-      .map(item => item.id === id ? { ...item, qty: item.qty + amount } : item)
+      .map(item => item.id === id
+        ? { ...item, qty: Math.min(item.stock, item.qty + amount) }
+        : item)
       .filter(item => item.qty > 0));
   }
 
@@ -195,8 +256,8 @@ function App() {
         <a className="logo" href="#"><span className="logo-mark">S</span> ShopSphere<span className="logo-dot">.</span></a>
         <div className="search">
           <span>⌕</span>
-          <input value={search} onChange={e => setSearch(e.target.value)} placeholder="Search products, brands and more..." />
-          <button onClick={() => setCategory("All")}>Search</button>
+          <input value={search} onChange={e => handleSearchChange(e.target.value)} placeholder="Search products, brands and more..." />
+          <button onClick={() => selectCategory("All")}>Search</button>
         </div>
         <div className="header-actions">
           <button
@@ -246,36 +307,57 @@ function App() {
             <span className="result-count">{filtered.length} products</span>
           </div>
           <div className="category-pills">
-            {categories.map(c => <button key={c} onClick={() => setCategory(c)} className={category === c ? "pill selected" : "pill"}>{c}</button>)}
+            {categories.map(c => <button key={c} onClick={() => selectCategory(c)} className={category === c ? "pill selected" : "pill"}>{c}</button>)}
           </div>
+          {productsError && searchResults === null && (
+            <div className="status-panel error-panel" role="alert">
+              <p>{productsError}</p>
+              <button className="secondary-button" onClick={() => window.location.reload()}>Retry</button>
+            </div>
+          )}
+          {searchError && (
+            <div className="status-panel error-panel" role="alert">
+              <p>{searchError}</p>
+              <button className="secondary-button" onClick={() => setSearchRetry(value => value + 1)}>Retry search</button>
+            </div>
+          )}
+          {productsLoading && searchResults === null ? (
+            <div className="status-panel" role="status">Loading the ShopSphere collection…</div>
+          ) : searchLoading ? (
+            <div className="status-panel" role="status">Searching products…</div>
+          ) : !productsError && !searchError && (
           <div className="product-grid">
             {filtered.map(p => (
               <article className="product-card" key={p.id}>
                 <div className="product-image">
-                  <img src={`https://images.unsplash.com/${p.image}?w=650&q=80`} alt={p.name} />
+                  <img src={getProductImageUrl(p.image)} alt={p.name} loading="lazy" decoding="async" />
                   {p.tag && <span className="product-tag">{p.tag}</span>}
                   <button className="heart" title="Save product" onClick={() => setNotice("Wishlist feature coming soon")}>♡</button>
                 </div>
                 <div className="product-info">
                   <span className="product-category">{p.category}</span>
                   <h3>{p.name}</h3>
-                  <div className="rating">★ {p.rating} <span>· Customer favourite</span></div>
+                  {p.description && <p className="product-description">{p.description}</p>}
+                  <div className="product-stock">{p.stock > 0 ? `${p.stock} available` : "Out of stock"}</div>
                   <div className="product-bottom">
-                    <div><strong>₹{p.price.toLocaleString("en-IN")}</strong><del>₹{p.old.toLocaleString("en-IN")}</del></div>
-                    <button className="add-button" onClick={() => addToCart(p)}>+ Add</button>
+                    <div><strong>₹{p.price.toLocaleString("en-IN")}</strong></div>
+                    <button className="add-button" disabled={p.stock <= 0 || cart.some(item => item.id === p.id && item.qty >= p.stock)} onClick={() => addToCart(p)}>+ Add</button>
                   </div>
                 </div>
               </article>
             ))}
           </div>
-          {filtered.length === 0 && <div className="empty">No products found. Try another search.</div>}
+          )}
+          {!productsLoading && !searchLoading && !productsError && !searchError && filtered.length === 0 && (
+            <div className="empty" role="status">No products found. Try another search or category.</div>
+          )}
         </section>
 
         <section className="newsletter">
           <div><span className="eyebrow">STAY IN THE LOOP</span><h2>A little something<br />good in your inbox.</h2><p>New arrivals, special finds and updates from ShopSphere.</p></div>
-          <form onSubmit={e => { e.preventDefault(); setNotice("Thanks for subscribing!"); e.target.reset(); }}>
-            <input type="email" required placeholder="Enter your email address" />
-            <button className="primary-button">Subscribe →</button>
+          <form onSubmit={e => { e.preventDefault(); setNotice("Newsletter signup is not connected yet."); }}>
+            <input type="email" required placeholder="Enter your email address" aria-label="Email address" />
+            <button className="primary-button" type="submit">Notify me →</button>
           </form>
         </section>
       </main>
@@ -289,9 +371,9 @@ function App() {
           <div className="drawer-heading"><h2>Your cart ({count})</h2><button onClick={() => setCartOpen(false)}>✕</button></div>
           {cart.length === 0 ? <div className="empty-cart"><span>🛍</span><h3>Your cart is waiting</h3><p>Discover something you love.</p><button className="primary-button" onClick={() => setCartOpen(false)}>Continue shopping</button></div> :
             <><div className="cart-items">{cart.map(item => <div className="cart-item" key={item.id}>
-              <img src={`https://images.unsplash.com/${item.image}?w=180&q=75`} alt={item.name} />
-              <div className="cart-item-info"><b>{item.name}</b><strong>₹{item.price.toLocaleString("en-IN")}</strong><div className="quantity"><button onClick={() => changeQty(item.id, -1)}>−</button><span>{item.qty}</span><button onClick={() => changeQty(item.id, 1)}>+</button></div></div>
-            </div>)}</div><div className="cart-footer"><div><span>Subtotal</span><strong>₹{total.toLocaleString("en-IN")}</strong></div><small>Shipping and taxes calculated at checkout.</small><button className="primary-button" onClick={() => setNotice("Checkout integration is coming next!")}>Continue to checkout →</button></div></>}
+              <img src={getProductImageUrl(item.image)} alt={item.name} loading="lazy" decoding="async" />
+              <div className="cart-item-info"><b>{item.name}</b><strong>₹{item.price.toLocaleString("en-IN")}</strong><div className="quantity"><button onClick={() => changeQty(item.id, -1)}>−</button><span>{item.qty}</span><button aria-label={`Increase quantity of ${item.name}`} disabled={item.qty >= item.stock} onClick={() => changeQty(item.id, 1)}>+</button></div></div>
+            </div>)}</div><div className="cart-footer"><div><span>Subtotal</span><strong>₹{total.toLocaleString("en-IN")}</strong></div><small>This demo cart is held only in this page session. Order placement and payment are not connected yet.</small><button className="primary-button" onClick={() => setNotice("Checkout is unavailable. No order or payment was created.")}>Checkout unavailable</button></div></>}
         </aside>
       </div>}
 
