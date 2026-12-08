@@ -43,6 +43,7 @@ function App() {
   const [searchResults, setSearchResults] = useState(null);
   const [searchLoading, setSearchLoading] = useState(false);
   const [searchError, setSearchError] = useState("");
+  const [searchRetry, setSearchRetry] = useState(0);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -99,7 +100,7 @@ function App() {
         if (!controller.signal.aborted) setSearchLoading(false);
       });
     return () => controller.abort();
-  }, [search, category]);
+  }, [search, category, searchRetry]);
 
   useEffect(() => {
     const token = sessionStorage.getItem("shopsphere_token");
@@ -284,7 +285,7 @@ function App() {
           {searchError && (
             <div className="status-panel error-panel" role="alert">
               <p>{searchError}</p>
-              <button className="secondary-button" onClick={() => setSearch(search)}>Retry search</button>
+              <button className="secondary-button" onClick={() => setSearchRetry(value => value + 1)}>Retry search</button>
             </div>
           )}
           {productsLoading && searchResults === null ? (
