@@ -1,6 +1,23 @@
 name: shopsphere
 
 services:
+  rabbitmq:
+    image: rabbitmq:4-management-alpine
+    hostname: rabbitmq
+    environment:
+      RABBITMQ_DEFAULT_USER: ${RABBITMQ_USERNAME:-shopsphere}
+      RABBITMQ_DEFAULT_PASS: ${RABBITMQ_PASSWORD:?Set RABBITMQ_PASSWORD in your local .env file}
+    ports:
+      - "5672:5672"
+      - "15672:15672"
+    volumes:
+      - rabbitmq-data:/var/lib/rabbitmq
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
   account-service:
     image: shopsphere/account-service:v1
     build:
@@ -8,10 +25,18 @@ services:
       dockerfile: Dockerfile
 
   product-service:
-    image: shopsphere/product-service:v1
+    image: shopsphere/product-service:v2
     build:
       context: ./services/product-service
       dockerfile: Dockerfile
+    environment:
+      RABBITMQ_HOST: rabbitmq
+      RABBITMQ_PORT: "5672"
+      RABBITMQ_USERNAME: ${RABBITMQ_USERNAME:-shopsphere}
+      RABBITMQ_PASSWORD: ${RABBITMQ_PASSWORD:?Set RABBITMQ_PASSWORD in your local .env file}
+    depends_on:
+      rabbitmq:
+        condition: service_healthy
 
   cart-service:
     image: shopsphere/cart-service:v1
@@ -38,7 +63,18 @@ services:
       dockerfile: Dockerfile
 
   search-service:
-    image: shopsphere/search-service:v1
+    image: shopsphere/search-service:v2
     build:
       context: ./services/search-service
       dockerfile: Dockerfile
+    environment:
+      RABBITMQ_HOST: rabbitmq
+      RABBITMQ_PORT: "5672"
+      RABBITMQ_USERNAME: ${RABBITMQ_USERNAME:-shopsphere}
+      RABBITMQ_PASSWORD: ${RABBITMQ_PASSWORD:?Set RABBITMQ_PASSWORD in your local .env file}
+    depends_on:
+      rabbitmq:
+        condition: service_healthy
+
+volumes:
+  rabbitmq-data:
