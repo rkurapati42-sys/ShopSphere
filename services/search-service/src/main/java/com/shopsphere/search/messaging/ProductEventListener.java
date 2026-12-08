@@ -1,6 +1,6 @@
 package com.shopsphere.search.messaging;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.json.JsonMapper;
 import com.shopsphere.search.model.SearchProduct;
 import com.shopsphere.search.repository.SearchProductRepository;
 import org.slf4j.Logger;
@@ -14,9 +14,9 @@ import java.time.Instant;
 @Component
 public class ProductEventListener {
     private static final Logger log=LoggerFactory.getLogger(ProductEventListener.class);
-    private final ObjectMapper mapper;
+    private final JsonMapper mapper;
     private final SearchProductRepository repository;
-    public ProductEventListener(ObjectMapper mapper, SearchProductRepository repository){
+    public ProductEventListener(JsonMapper mapper, SearchProductRepository repository){
         this.mapper=mapper; this.repository=repository;
     }
     @RabbitListener(queues=RabbitTopology.QUEUE)

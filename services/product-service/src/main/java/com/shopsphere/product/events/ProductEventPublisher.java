@@ -1,6 +1,6 @@
 package com.shopsphere.product.events;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.json.JsonMapper;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.amqp.core.Message;
@@ -16,10 +16,10 @@ import org.springframework.transaction.event.TransactionalEventListener;
 public class ProductEventPublisher {
     private static final Logger log = LoggerFactory.getLogger(ProductEventPublisher.class);
     private final RabbitTemplate rabbitTemplate;
-    private final ObjectMapper mapper;
+    private final JsonMapper mapper;
     private final String exchange;
 
-    public ProductEventPublisher(RabbitTemplate rabbitTemplate, ObjectMapper mapper,
+    public ProductEventPublisher(RabbitTemplate rabbitTemplate, JsonMapper mapper,
             @Value("${shopsphere.messaging.exchange:shopsphere.events}") String exchange) {
         this.rabbitTemplate = rabbitTemplate;
         this.mapper = mapper;
