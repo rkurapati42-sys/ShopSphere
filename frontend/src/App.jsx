@@ -70,12 +70,7 @@ function App() {
   }, []);
 
   useEffect(() => {
-    if (!search.trim() && category === "All") {
-      setSearchResults(null);
-      setSearchError("");
-      setSearchLoading(false);
-      return;
-    }
+    if (!search.trim() && category === "All") return;
     const controller = new AbortController();
     const params = new URLSearchParams({ q: search.trim() });
     if (category !== "All") params.set("category", category);
@@ -195,6 +190,24 @@ function App() {
     [products, searchResults]
   );
 
+  function handleSearchChange(value) {
+    setSearch(value);
+    if (!value.trim() && category === "All") {
+      setSearchResults(null);
+      setSearchError("");
+      setSearchLoading(false);
+    }
+  }
+
+  function selectCategory(nextCategory) {
+    setCategory(nextCategory);
+    if (nextCategory === "All" && !search.trim()) {
+      setSearchResults(null);
+      setSearchError("");
+      setSearchLoading(false);
+    }
+  }
+
   const count = cart.reduce((sum, item) => sum + item.qty, 0);
   const total = cart.reduce((sum, item) => sum + item.price * item.qty, 0);
 
@@ -223,8 +236,8 @@ function App() {
         <a className="logo" href="#"><span className="logo-mark">S</span> ShopSphere<span className="logo-dot">.</span></a>
         <div className="search">
           <span>⌕</span>
-          <input value={search} onChange={e => setSearch(e.target.value)} placeholder="Search products, brands and more..." />
-          <button onClick={() => setCategory("All")}>Search</button>
+          <input value={search} onChange={e => handleSearchChange(e.target.value)} placeholder="Search products, brands and more..." />
+          <button onClick={() => selectCategory("All")}>Search</button>
         </div>
         <div className="header-actions">
           <button
@@ -274,7 +287,7 @@ function App() {
             <span className="result-count">{filtered.length} products</span>
           </div>
           <div className="category-pills">
-            {categories.map(c => <button key={c} onClick={() => setCategory(c)} className={category === c ? "pill selected" : "pill"}>{c}</button>)}
+            {categories.map(c => <button key={c} onClick={() => selectCategory(c)} className={category === c ? "pill selected" : "pill"}>{c}</button>)}
           </div>
           {productsError && searchResults === null && (
             <div className="status-panel error-panel" role="alert">
