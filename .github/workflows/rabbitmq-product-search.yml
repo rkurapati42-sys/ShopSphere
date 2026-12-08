@@ -3,7 +3,7 @@ on:
   pull_request:
     branches: [main]
   push:
-    branches: [feature/rabbitmq-product-search]
+    branches: [feature/rabbitmq-product-search, feature/frontend-production-polish]
 jobs:
   frontend:
     runs-on: ubuntu-latest
