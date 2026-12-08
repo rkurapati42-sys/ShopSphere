@@ -14,7 +14,7 @@ kubectl -n shopsphere create secret generic rabbitmq-secret \
   --from-literal=RABBITMQ_DEFAULT_PASS="$(openssl rand -base64 32)"
 ```
 
-The Search Service reuses the existing `shopsphere-postgres-secret` in `shopsphere-data`. Create a copy in the application namespace only if your cluster's secret policy requires namespace-local references; Kubernetes Secrets are namespace-scoped, so the Search Deployment currently references a Secret that must exist in `shopsphere`. Copy it without printing its values:
+Kubernetes Secrets are namespace-scoped. The Search Deployment needs the PostgreSQL credentials in `shopsphere`, while the existing database Secret lives in `shopsphere-data`. Copy it into the application namespace without printing its values:
 
 ```bash
 kubectl -n shopsphere-data get secret shopsphere-postgres-secret -o json \
@@ -25,7 +25,7 @@ kubectl -n shopsphere-data get secret shopsphere-postgres-secret -o json \
 
 ## Deployment order
 
-1. Ensure the existing PostgreSQL Secret exists in `shopsphere-data` and create the namespace-local copy described above.
+1. Ensure the PostgreSQL Secret exists in `shopsphere-data` and copy it to `shopsphere` using the command above.
 2. Create `rabbitmq-secret` in `shopsphere`.
 3. Apply RabbitMQ and wait for its StatefulSet to become Ready.
 4. Apply the search database bootstrap Job and wait for completion.
