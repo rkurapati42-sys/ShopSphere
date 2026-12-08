@@ -4,6 +4,8 @@
 
 The frontend is built as a static React application and served by an unprivileged NGINX container:
 
+The Docker build runs `nginx -t` after copying the site configuration, so an invalid NGINX configuration fails the image build.
+
 1. The Docker build stage uses Node.js to run `npm ci` and `npm run build`.
 2. Only the generated `dist/` directory is copied into the NGINX runtime image.
 3. The NGINX process listens on an unprivileged port (8080) and serves the static files.

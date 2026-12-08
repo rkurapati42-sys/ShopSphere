@@ -242,7 +242,9 @@ function App() {
 
   function changeQty(id, amount) {
     setCart(current => current
-      .map(item => item.id === id ? { ...item, qty: item.qty + amount } : item)
+      .map(item => item.id === id
+        ? { ...item, qty: Math.min(item.stock, item.qty + amount) }
+        : item)
       .filter(item => item.qty > 0));
   }
 
@@ -340,6 +342,7 @@ function App() {
                   <div className="product-bottom">
                     <div><strong>₹{p.price.toLocaleString("en-IN")}</strong></div>
                     <button className="add-button" disabled={p.stock <= 0} onClick={() => addToCart(p)}>+ Add</button>
+                    <button className="add-button" disabled={p.stock <= 0 || cart.some(item => item.id === p.id && item.qty >= p.stock)} onClick={() => addToCart(p)}>+ Add</button>
                   </div>
                 </div>
               </article>
@@ -371,6 +374,7 @@ function App() {
             <><div className="cart-items">{cart.map(item => <div className="cart-item" key={item.id}>
               <img src={getProductImageUrl(item.image)} alt={item.name} loading="lazy" decoding="async" />
               <div className="cart-item-info"><b>{item.name}</b><strong>₹{item.price.toLocaleString("en-IN")}</strong><div className="quantity"><button onClick={() => changeQty(item.id, -1)}>−</button><span>{item.qty}</span><button onClick={() => changeQty(item.id, 1)}>+</button></div></div>
+              <div className="cart-item-info"><b>{item.name}</b><strong>₹{item.price.toLocaleString("en-IN")}</strong><div className="quantity"><button onClick={() => changeQty(item.id, -1)}>−</button><span>{item.qty}</span><button aria-label={`Increase quantity of ${item.name}`} disabled={item.qty >= item.stock} onClick={() => changeQty(item.id, 1)}>+</button></div></div>
             </div>)}</div><div className="cart-footer"><div><span>Subtotal</span><strong>₹{total.toLocaleString("en-IN")}</strong></div><small>This demo cart is held only in this page session. Order placement and payment are not connected yet.</small><button className="primary-button" onClick={() => setNotice("Checkout is unavailable. No order or payment was created.")}>Checkout unavailable</button></div></>}
         </aside>
       </div>}
