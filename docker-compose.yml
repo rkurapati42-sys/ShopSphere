@@ -1,0 +1,44 @@
+name: shopsphere
+
+services:
+  account-service:
+    image: shopsphere/account-service:v1
+    build:
+      context: ./services/account-service
+      dockerfile: Dockerfile
+
+  product-service:
+    image: shopsphere/product-service:v1
+    build:
+      context: ./services/product-service
+      dockerfile: Dockerfile
+
+  cart-service:
+    image: shopsphere/cart-service:v1
+    build:
+      context: ./services/cart-service
+      dockerfile: Dockerfile
+
+  order-service:
+    image: shopsphere/order-service:v1
+    build:
+      context: ./services/order-service
+      dockerfile: Dockerfile
+
+  billing-service:
+    image: shopsphere/billing-service:v1
+    build:
+      context: ./services/billing-service
+      dockerfile: Dockerfile
+
+  file-service:
+    image: shopsphere/file-service:v1
+    build:
+      context: ./services/file-service
+      dockerfile: Dockerfile
+
+  search-service:
+    image: shopsphere/search-service:v1
+    build:
+      context: ./services/search-service
+      dockerfile: Dockerfile

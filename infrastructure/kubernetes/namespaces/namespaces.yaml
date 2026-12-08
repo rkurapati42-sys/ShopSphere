@@ -1,0 +1,29 @@
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: shopsphere
+  labels:
+    app.kubernetes.io/part-of: shopsphere
+    environment: dev
+---
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: shopsphere-data
+  labels:
+    app.kubernetes.io/part-of: shopsphere
+    environment: dev
+---
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: monitoring
+  labels:
+    app.kubernetes.io/part-of: shopsphere
+---
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: argocd
+  labels:
+    app.kubernetes.io/part-of: shopsphere
