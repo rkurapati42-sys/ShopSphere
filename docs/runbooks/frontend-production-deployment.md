@@ -49,9 +49,18 @@ For the local Minikube Docker driver, ensure the image is built into the Docker 
 
 - `/healthz` is a lightweight NGINX health endpoint used by Docker and Kubernetes probes.
 - The runtime uses a non-root UID, a read-only root filesystem, dropped Linux capabilities and a writable ephemeral `/tmp`.
-- Hashed frontend assets are cached as immutable; the HTML entry point is revalidated so new releases can load new asset names.
+- Only fingerprinted Vite assets receive long-lived immutable caching; the HTML entry point and non-fingerprinted public files are revalidated.
+- NGINX sends a Content Security Policy and baseline browser security headers. The policy permits the current Unsplash image host and Google Fonts domains used by the demo storefront.
 - The Deployment uses two replicas and a rolling update strategy. The preferred pod anti-affinity spreads replicas across nodes when possible.
 
 ## Known scope
 
 The Ingress currently exposes only API paths implemented by the Account, Product and Search services. Cart, Order, Billing and File API routes should be added when those services expose working endpoints and Services.
+
+## Frontend feature boundaries
+
+- The catalogue is loaded from Product Service. Search and category filtering use Search Service; API errors and empty results are shown separately rather than silently falling back to a local filter.
+- Product records currently contain name, description, price, category and stock. The UI uses category-based placeholder photography because the Product schema does not yet store product image URLs.
+- Registration, login and profile retrieval use Account Service. The access token is currently held in browser session storage; this is a learning-project implementation and should be reviewed before a public production launch.
+- The cart is client-side demo state only. There is no Cart/Order service integration, payment provider, persisted cart, wishlist API or newsletter API yet. The UI must not claim that an order, payment, wishlist update or subscription has been completed.
+- The frontend CI job runs dependency installation, ESLint, the Vite production build and a Docker image build. A successful CI run validates packaging, not the full browser-to-database flow.
