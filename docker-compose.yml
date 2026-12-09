@@ -113,6 +113,9 @@ services:
   frontend:
     image: shopsphere/frontend:local
     build: { context: ./frontend, dockerfile: Dockerfile }
+    environment:
+      NGINX_RESOLVER: "127.0.0.11"
+      NGINX_ENVSUBST_FILTER: "^NGINX_"
     ports:
       - "8080:8080"
     depends_on:
