@@ -1,80 +1,143 @@
 name: shopsphere
-
 services:
+  postgres:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_USER: ${DB_USERNAME:?Run ./scripts/start.sh to generate .env}
+      POSTGRES_PASSWORD: ${DB_PASSWORD:?Run ./scripts/start.sh to generate .env}
+      POSTGRES_DB: shopsphere_accounts
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+      - ./infrastructure/docker/postgres/init:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U \"$POSTGRES_USER\" -d \"$POSTGRES_DB\""]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+      start_period: 10s
+    restart: unless-stopped
+
   rabbitmq:
     image: rabbitmq:4-management-alpine
-    hostname: rabbitmq
     environment:
-      RABBITMQ_DEFAULT_USER: ${RABBITMQ_USERNAME:-shopsphere}
-      RABBITMQ_DEFAULT_PASS: ${RABBITMQ_PASSWORD:?Set RABBITMQ_PASSWORD in your local .env file}
+      RABBITMQ_DEFAULT_USER: ${RABBITMQ_USERNAME:?Run ./scripts/start.sh to generate .env}
+      RABBITMQ_DEFAULT_PASS: ${RABBITMQ_PASSWORD:?Run ./scripts/start.sh to generate .env}
     ports:
-      - "5672:5672"
-      - "15672:15672"
+      - "127.0.0.1:15672:15672"
     volumes:
       - rabbitmq-data:/var/lib/rabbitmq
     healthcheck:
       test: ["CMD", "rabbitmq-diagnostics", "-q", "ping"]
       interval: 10s
       timeout: 5s
-      retries: 10
+      retries: 15
+      start_period: 10s
+    restart: unless-stopped
 
   account-service:
-    image: shopsphere/account-service:v1
-    build:
-      context: ./services/account-service
-      dockerfile: Dockerfile
+    image: shopsphere/account-service:local
+    build: { context: ./services/account-service, dockerfile: Dockerfile }
+    environment:
+      DB_URL: jdbc:postgresql://postgres:5432/shopsphere_accounts
+      DB_USERNAME: ${DB_USERNAME:?Run ./scripts/start.sh to generate .env}
+      DB_PASSWORD: ${DB_PASSWORD:?Run ./scripts/start.sh to generate .env}
+      JWT_SECRET: ${JWT_SECRET:?Run ./scripts/start.sh to generate .env}
+    depends_on:
+      postgres: { condition: service_healthy }
+    restart: unless-stopped
 
   product-service:
-    image: shopsphere/product-service:v2
-    build:
-      context: ./services/product-service
-      dockerfile: Dockerfile
+    image: shopsphere/product-service:local
+    build: { context: ./services/product-service, dockerfile: Dockerfile }
     environment:
+      DB_URL: jdbc:postgresql://postgres:5432/shopsphere_products
+      DB_USERNAME: ${DB_USERNAME:?Run ./scripts/start.sh to generate .env}
+      DB_PASSWORD: ${DB_PASSWORD:?Run ./scripts/start.sh to generate .env}
       RABBITMQ_HOST: rabbitmq
       RABBITMQ_PORT: "5672"
-      RABBITMQ_USERNAME: ${RABBITMQ_USERNAME:-shopsphere}
-      RABBITMQ_PASSWORD: ${RABBITMQ_PASSWORD:?Set RABBITMQ_PASSWORD in your local .env file}
+      RABBITMQ_USERNAME: ${RABBITMQ_USERNAME:?Run ./scripts/start.sh to generate .env}
+      RABBITMQ_PASSWORD: ${RABBITMQ_PASSWORD:?Run ./scripts/start.sh to generate .env}
     depends_on:
-      rabbitmq:
-        condition: service_healthy
+      postgres: { condition: service_healthy }
+      rabbitmq: { condition: service_healthy }
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q -O /dev/null http://127.0.0.1:8080/actuator/health || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 30
+      start_period: 120s
+    restart: unless-stopped
 
   cart-service:
-    image: shopsphere/cart-service:v1
-    build:
-      context: ./services/cart-service
-      dockerfile: Dockerfile
+    image: shopsphere/cart-service:local
+    build: { context: ./services/cart-service, dockerfile: Dockerfile }
+    depends_on:
+      postgres: { condition: service_healthy }
+    restart: unless-stopped
 
   order-service:
-    image: shopsphere/order-service:v1
-    build:
-      context: ./services/order-service
-      dockerfile: Dockerfile
+    image: shopsphere/order-service:local
+    build: { context: ./services/order-service, dockerfile: Dockerfile }
+    depends_on:
+      postgres: { condition: service_healthy }
+    restart: unless-stopped
 
   billing-service:
-    image: shopsphere/billing-service:v1
-    build:
-      context: ./services/billing-service
-      dockerfile: Dockerfile
+    image: shopsphere/billing-service:local
+    build: { context: ./services/billing-service, dockerfile: Dockerfile }
+    depends_on:
+      postgres: { condition: service_healthy }
+    restart: unless-stopped
 
   file-service:
-    image: shopsphere/file-service:v1
-    build:
-      context: ./services/file-service
-      dockerfile: Dockerfile
+    image: shopsphere/file-service:local
+    build: { context: ./services/file-service, dockerfile: Dockerfile }
+    depends_on:
+      postgres: { condition: service_healthy }
+    restart: unless-stopped
 
   search-service:
-    image: shopsphere/search-service:v2
-    build:
-      context: ./services/search-service
-      dockerfile: Dockerfile
+    image: shopsphere/search-service:local
+    build: { context: ./services/search-service, dockerfile: Dockerfile }
     environment:
+      DB_URL: jdbc:postgresql://postgres:5432/shopsphere_search
+      DB_USERNAME: ${DB_USERNAME:?Run ./scripts/start.sh to generate .env}
+      DB_PASSWORD: ${DB_PASSWORD:?Run ./scripts/start.sh to generate .env}
       RABBITMQ_HOST: rabbitmq
       RABBITMQ_PORT: "5672"
-      RABBITMQ_USERNAME: ${RABBITMQ_USERNAME:-shopsphere}
-      RABBITMQ_PASSWORD: ${RABBITMQ_PASSWORD:?Set RABBITMQ_PASSWORD in your local .env file}
+      RABBITMQ_USERNAME: ${RABBITMQ_USERNAME:?Run ./scripts/start.sh to generate .env}
+      RABBITMQ_PASSWORD: ${RABBITMQ_PASSWORD:?Run ./scripts/start.sh to generate .env}
     depends_on:
-      rabbitmq:
-        condition: service_healthy
+      postgres: { condition: service_healthy }
+      rabbitmq: { condition: service_healthy }
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q -O /dev/null http://127.0.0.1:8080/actuator/health || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 30
+      start_period: 120s
+    restart: unless-stopped
+
+  frontend:
+    image: shopsphere/frontend:local
+    build: { context: ./frontend, dockerfile: Dockerfile }
+    ports:
+      - "8080:8080"
+    depends_on:
+      account-service: { condition: service_started }
+      product-service: { condition: service_started }
+      cart-service: { condition: service_started }
+      order-service: { condition: service_started }
+      billing-service: { condition: service_started }
+      file-service: { condition: service_started }
+      search-service: { condition: service_started }
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8080/healthz"]
+      interval: 10s
+      timeout: 3s
+      retries: 10
+    restart: unless-stopped
 
 volumes:
+  postgres-data:
   rabbitmq-data:

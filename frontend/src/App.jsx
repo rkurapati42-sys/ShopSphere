@@ -286,7 +286,7 @@ function App() {
             <h1>Find your next<br /><em>favourite thing.</em></h1>
             <p>Thoughtfully picked products. Everyday essentials.<br />A better way to shop, all in one place.</p>
             <button className="primary-button" onClick={() => { setCategory("All"); document.getElementById("products").scrollIntoView({ behavior: "smooth" }); }}>Explore collection <span>→</span></button>
-            <div className="hero-trust"><span>✓</span> Secure checkout <span>✓</span> Quality picks <span>✓</span> Easy shopping</div>
+            <div className="hero-trust"><span>✓</span> Secure accounts <span>✓</span> Quality picks <span>✓</span> Easy shopping</div>
           </div>
           <div className="hero-image">
             <img src="https://images.unsplash.com/photo-1441986300917-64674bd600d8?w=1000&q=85" alt="Modern shopping collection" />
@@ -341,8 +341,7 @@ function App() {
                   <div className="product-stock">{p.stock > 0 ? `${p.stock} available` : "Out of stock"}</div>
                   <div className="product-bottom">
                     <div><strong>₹{p.price.toLocaleString("en-IN")}</strong></div>
-                    <button className="add-button" disabled={p.stock <= 0} onClick={() => addToCart(p)}>+ Add</button>
-                    <button className="add-button" disabled={p.stock <= 0 || cart.some(item => item.id === p.id && item.qty >= p.stock)} onClick={() => addToCart(p)}>+ Add</button>
+                    <button className="add-button" aria-label={`Add ${p.name} to cart`} disabled={p.stock <= 0 || cart.some(item => item.id === p.id && item.qty >= p.stock)} onClick={() => addToCart(p)}>+ Add</button>
                   </div>
                 </div>
               </article>
@@ -373,8 +372,7 @@ function App() {
           {cart.length === 0 ? <div className="empty-cart"><span>🛍</span><h3>Your cart is waiting</h3><p>Discover something you love.</p><button className="primary-button" onClick={() => setCartOpen(false)}>Continue shopping</button></div> :
             <><div className="cart-items">{cart.map(item => <div className="cart-item" key={item.id}>
               <img src={getProductImageUrl(item.image)} alt={item.name} loading="lazy" decoding="async" />
-              <div className="cart-item-info"><b>{item.name}</b><strong>₹{item.price.toLocaleString("en-IN")}</strong><div className="quantity"><button onClick={() => changeQty(item.id, -1)}>−</button><span>{item.qty}</span><button onClick={() => changeQty(item.id, 1)}>+</button></div></div>
-              <div className="cart-item-info"><b>{item.name}</b><strong>₹{item.price.toLocaleString("en-IN")}</strong><div className="quantity"><button onClick={() => changeQty(item.id, -1)}>−</button><span>{item.qty}</span><button aria-label={`Increase quantity of ${item.name}`} disabled={item.qty >= item.stock} onClick={() => changeQty(item.id, 1)}>+</button></div></div>
+              <div className="cart-item-info"><b>{item.name}</b><strong>₹{item.price.toLocaleString("en-IN")}</strong><div className="quantity"><button aria-label={`Decrease quantity of ${item.name}`} onClick={() => changeQty(item.id, -1)}>−</button><span>{item.qty}</span><button aria-label={`Increase quantity of ${item.name}`} disabled={item.qty >= item.stock} onClick={() => changeQty(item.id, 1)}>+</button></div></div>
             </div>)}</div><div className="cart-footer"><div><span>Subtotal</span><strong>₹{total.toLocaleString("en-IN")}</strong></div><small>This demo cart is held only in this page session. Order placement and payment are not connected yet.</small><button className="primary-button" onClick={() => setNotice("Checkout is unavailable. No order or payment was created.")}>Checkout unavailable</button></div></>}
         </aside>
       </div>}
