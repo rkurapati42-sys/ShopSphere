@@ -98,11 +98,7 @@ function App() {
   }, []);
 
   useEffect(() => {
-    if (!search.trim() && category === "All") {
-      setSearchResults(null);
-      setSearchLoading(false);
-      return undefined;
-    }
+    if (!search.trim() && category === "All") return undefined;
 
     const controller = new AbortController();
     const params = new URLSearchParams({ q: search.trim() });
@@ -229,12 +225,20 @@ function App() {
   function handleSearchChange(value) {
     setSearch(value);
     setSearchError("");
+    if (!value.trim() && category === "All") {
+      setSearchResults(null);
+      setSearchLoading(false);
+    }
   }
 
   function selectCategory(nextCategory) {
     setCategory(nextCategory);
     setSearchError("");
     setMobileMenuOpen(false);
+    if (nextCategory === "All" && !search.trim()) {
+      setSearchResults(null);
+      setSearchLoading(false);
+    }
     document.getElementById("collection")?.scrollIntoView({ behavior: "smooth", block: "start" });
   }
 
