@@ -1,0 +1,54 @@
+name: ShopSphere one-click stack validation
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [feature/one-click-compose-storefront]
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: Install frontend dependencies
+        working-directory: frontend
+        run: npm ci
+
+      - name: Lint frontend
+        working-directory: frontend
+        run: npm run lint
+
+      - name: Build frontend
+        working-directory: frontend
+        run: npm run build
+
+      - name: Validate startup scripts
+        run: bash -n scripts/start.sh scripts/stop.sh scripts/status.sh scripts/logs.sh
+
+      - name: Validate Compose configuration
+        run: |
+          cat > .env <<'EOF'
+          DB_USERNAME=shopsphere
+          DB_PASSWORD=ci-only-password-not-for-deployment
+          JWT_SECRET=ci-only-jwt-secret-with-at-least-32-characters
+          RABBITMQ_USERNAME=shopsphere
+          RABBITMQ_PASSWORD=ci-only-rabbit-password
+          EOF
+          docker compose config --quiet
+
+      - name: Build all container images
+        run: docker compose build --parallel
