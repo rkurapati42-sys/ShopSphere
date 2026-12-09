@@ -10,7 +10,7 @@ services:
       - postgres-data:/var/lib/postgresql/data
       - ./infrastructure/docker/postgres/init:/docker-entrypoint-initdb.d:ro
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U \"$POSTGRES_USER\" -d \"$POSTGRES_DB\""]
+      test: ["CMD-SHELL", "pg_isready -U \"$$POSTGRES_USER\" -d \"$$POSTGRES_DB\""]
       interval: 5s
       timeout: 5s
       retries: 20
@@ -71,29 +71,21 @@ services:
   cart-service:
     image: shopsphere/cart-service:local
     build: { context: ./services/cart-service, dockerfile: Dockerfile }
-    depends_on:
-      postgres: { condition: service_healthy }
     restart: unless-stopped
 
   order-service:
     image: shopsphere/order-service:local
     build: { context: ./services/order-service, dockerfile: Dockerfile }
-    depends_on:
-      postgres: { condition: service_healthy }
     restart: unless-stopped
 
   billing-service:
     image: shopsphere/billing-service:local
     build: { context: ./services/billing-service, dockerfile: Dockerfile }
-    depends_on:
-      postgres: { condition: service_healthy }
     restart: unless-stopped
 
   file-service:
     image: shopsphere/file-service:local
     build: { context: ./services/file-service, dockerfile: Dockerfile }
-    depends_on:
-      postgres: { condition: service_healthy }
     restart: unless-stopped
 
   search-service:
