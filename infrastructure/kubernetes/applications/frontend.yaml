@@ -40,11 +40,17 @@ spec:
         runAsNonRoot: true
         runAsUser: 101
         runAsGroup: 101
+        fsGroup: 101
         seccompProfile:
           type: RuntimeDefault
       containers:
         - name: frontend
           image: shopsphere/frontend:v1
+          env:
+            - name: NGINX_RESOLVER
+              value: "10.96.0.10"
+            - name: NGINX_ENVSUBST_FILTER
+              value: "^NGINX_"
           imagePullPolicy: IfNotPresent
           ports:
             - name: http
@@ -80,9 +86,14 @@ spec:
             timeoutSeconds: 2
             failureThreshold: 3
           volumeMounts:
+            - name: nginx-conf
+              mountPath: /etc/nginx/conf.d
             - name: nginx-tmp
               mountPath: /tmp
       volumes:
+        - name: nginx-conf
+          emptyDir:
+            sizeLimit: 1Mi
         - name: nginx-tmp
           emptyDir: {}
 ---
