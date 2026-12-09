@@ -7,6 +7,11 @@ command -v docker >/dev/null 2>&1 || { echo "Docker CLI is required. Start Docke
 docker compose version >/dev/null 2>&1 || { echo "Docker Compose v2 is required." >&2; exit 1; }
 command -v curl >/dev/null 2>&1 && command -v openssl >/dev/null 2>&1 || { echo "Install curl and openssl: sudo apt-get install -y curl openssl" >&2; exit 1; }
 
+if [[ -f .env ]] && grep -q 'replace-with' .env; then
+  echo ".env still contains example placeholders. Remove .env and rerun this script, or replace every placeholder with a strong local value." >&2
+  exit 1
+fi
+
 if [[ ! -f .env ]]; then
   echo "Creating local credentials in .env..."
   umask 077
@@ -19,6 +24,7 @@ RABBITMQ_PASSWORD=$(openssl rand -hex 24)
 EOF
   chmod 600 .env
 fi
+chmod 600 .env
 
 echo "Validating Compose configuration..."
 docker compose config --quiet
