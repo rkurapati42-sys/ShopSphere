@@ -106,7 +106,7 @@ rollback_deployment() {
 kubectl apply -f infrastructure/kubernetes/networking/frontend-to-product.yaml
 
 kubectl patch "deployment/$DEPLOYMENT" -n "$NAMESPACE" --type=strategic -p "$(cat <<PATCH
-{"spec":{"template":{"spec":{"securityContext":{"fsGroup":101},"containers":[{"name":"$CONTAINER","image":"$IMAGE","env":[{"name":"NGINX_RESOLVER","value":"10.96.0.10"},{"name":"NGINX_ENVSUBST_FILTER","value":"^NGINX_"}],"volumeMounts":[{"name":"nginx-conf","mountPath":"/etc/nginx/conf.d"}]}],"volumes":[{"name":"nginx-conf","emptyDir":{"sizeLimit":"1Mi"}}]}}}}
+{"spec":{"template":{"spec":{"securityContext":{"fsGroup":101},"containers":[{"name":"$CONTAINER","image":"$IMAGE","env":[{"name":"NGINX_RESOLVER","value":"10.96.0.10"},{"name":"NGINX_ENVSUBST_FILTER","value":"^NGINX_"},{"name":"NGINX_SERVICE_SUFFIX","value":".shopsphere.svc.cluster.local"}],"volumeMounts":[{"name":"nginx-conf","mountPath":"/etc/nginx/conf.d"}]}],"volumes":[{"name":"nginx-conf","emptyDir":{"sizeLimit":"1Mi"}}]}}}}
 PATCH
 )"
 
