@@ -17,7 +17,7 @@ need() { command -v "$1" >/dev/null 2>&1 || die "Required command not found: $1"
 
 for cmd in docker minikube kubectl python3 npm curl git; do need "$cmd"; done
 [[ -f .env ]] || die "Missing .env. Run ./scripts/start.sh once to generate local credentials."
-[[ -x scripts/deploy-minikube-frontend.sh ]] || die "Missing frontend deployment script."
+[[ -f scripts/deploy-minikube-frontend.sh ]] || die "Missing frontend deployment script."
 
 log "Preflight: checking Minikube, namespaces, quota, and existing Secrets"
 minikube status -p "$PROFILE" >/dev/null || die "Minikube profile '$PROFILE' is not running."
