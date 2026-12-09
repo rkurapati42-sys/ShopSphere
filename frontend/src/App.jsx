@@ -1,4 +1,9 @@
 import { useEffect, useMemo, useState } from "react";
+import {
+  ArrowRight, ArrowUpRight, Check, ChevronDown, Heart, Menu, Minus,
+  Plus, Search, ShieldCheck, ShoppingBag, Sparkles, Truck, UserRound,
+  X, RotateCcw,
+} from "lucide-react";
 import "./App.css";
 
 const categories = ["All", "Electronics", "Fashion", "Home"];
@@ -8,6 +13,12 @@ const fallbackImages = {
   Fashion: "photo-1542291026-7eec264c27ff",
   Home: "photo-1507473885765-e6ed057f782c",
 };
+
+const categoryEditorial = [
+  { name: "Electronics", note: "Smart essentials", image: "photo-1498049794561-7780e7231661" },
+  { name: "Fashion", note: "Everyday expression", image: "photo-1483985988355-763728e1935b" },
+  { name: "Home", note: "Make room for better", image: "photo-1600210492486-724fe5c67fb0" },
+];
 
 function toCardProduct(product) {
   return {
@@ -23,27 +34,35 @@ function toCardProduct(product) {
   };
 }
 
-function getProductImageUrl(image) {
+function imageUrl(image, width = 900) {
+  if (!image) return `https://images.unsplash.com/${fallbackImages.Home}?w=${width}&q=85`;
   return image.startsWith("https://") || image.startsWith("http://")
     ? image
-    : `https://images.unsplash.com/${image}?w=650&q=80`;
+    : `https://images.unsplash.com/${image}?auto=format&fit=crop&w=${width}&q=85`;
+}
+
+function money(value) {
+  return new Intl.NumberFormat("en-IN", {
+    style: "currency",
+    currency: "INR",
+    maximumFractionDigits: 0,
+  }).format(value);
 }
 
 function App() {
   const [search, setSearch] = useState("");
   const [category, setCategory] = useState("All");
+  const [sort, setSort] = useState("featured");
   const [cart, setCart] = useState([]);
   const [cartOpen, setCartOpen] = useState(false);
   const [loginOpen, setLoginOpen] = useState(false);
+  const [selectedProduct, setSelectedProduct] = useState(null);
+  const [wishlist, setWishlist] = useState([]);
   const [notice, setNotice] = useState("");
   const [authMode, setAuthMode] = useState("login");
   const [authLoading, setAuthLoading] = useState(false);
   const [authError, setAuthError] = useState("");
-  const [authForm, setAuthForm] = useState({
-    fullName: "",
-    email: "",
-    password: "",
-  });
+  const [authForm, setAuthForm] = useState({ fullName: "", email: "", password: "" });
   const [user, setUser] = useState(null);
   const [products, setProducts] = useState([]);
   const [productsLoading, setProductsLoading] = useState(true);
@@ -52,6 +71,7 @@ function App() {
   const [searchLoading, setSearchLoading] = useState(false);
   const [searchError, setSearchError] = useState("");
   const [searchRetry, setSearchRetry] = useState(0);
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -68,7 +88,7 @@ function App() {
       .catch(error => {
         if (error.name !== "AbortError") {
           console.error("Could not load product catalogue", error);
-          setProductsError("We couldn't load the catalogue. Please try again.");
+          setProductsError("We couldn't load the collection. Please try again.");
         }
       })
       .finally(() => {
@@ -78,12 +98,12 @@ function App() {
   }, []);
 
   useEffect(() => {
-    if (!search.trim() && category === "All") return;
+    if (!search.trim() && category === "All") return undefined;
+
     const controller = new AbortController();
     const params = new URLSearchParams({ q: search.trim() });
     if (category !== "All") params.set("category", category);
 
-    // Debounce keystrokes so each character does not trigger a backend request.
     const timer = window.setTimeout(() => {
       setSearchLoading(true);
       setSearchError("");
@@ -105,7 +125,7 @@ function App() {
         .finally(() => {
           if (!controller.signal.aborted) setSearchLoading(false);
         });
-    }, 300);
+    }, 280);
 
     return () => {
       window.clearTimeout(timer);
@@ -115,24 +135,34 @@ function App() {
 
   useEffect(() => {
     const token = sessionStorage.getItem("shopsphere_token");
-    if (!token) return;
+    if (!token) return undefined;
 
+    const controller = new AbortController();
     fetch("/api/users/me", {
       headers: { Authorization: `Bearer ${token}` },
+      signal: controller.signal,
     })
       .then(async response => {
         if (!response.ok) throw new Error("Session expired");
         return response.json();
       })
       .then(profile => setUser(profile))
-      .catch(() => {
-        sessionStorage.removeItem("shopsphere_token");
-        setUser(null);
+      .catch(error => {
+        if (error.name !== "AbortError") {
+          sessionStorage.removeItem("shopsphere_token");
+          setUser(null);
+        }
       });
+    return () => controller.abort();
   }, []);
 
-  async function handleAuthSubmit(e) {
-    e.preventDefault();
+  function notify(message) {
+    setNotice(message);
+    window.setTimeout(() => setNotice(""), 2400);
+  }
+
+  async function handleAuthSubmit(event) {
+    event.preventDefault();
     setAuthLoading(true);
     setAuthError("");
 
@@ -143,51 +173,33 @@ function App() {
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify(authForm),
         });
-
         const registerData = await registerResponse.json().catch(() => ({}));
-
         if (!registerResponse.ok) {
-          throw new Error(
-            registerData.error || registerData.message || "Registration failed"
-          );
+          throw new Error(registerData.error || registerData.message || "Registration failed");
         }
       }
 
       const loginResponse = await fetch("/api/auth/login", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          email: authForm.email,
-          password: authForm.password,
-        }),
+        body: JSON.stringify({ email: authForm.email, password: authForm.password }),
       });
-
       const loginData = await loginResponse.json().catch(() => ({}));
-
       if (!loginResponse.ok) {
-        throw new Error(
-          loginData.error || loginData.message || "Login failed"
-        );
+        throw new Error(loginData.error || loginData.message || "Login failed");
       }
 
       sessionStorage.setItem("shopsphere_token", loginData.accessToken);
-
       const profileResponse = await fetch("/api/users/me", {
-        headers: {
-          Authorization: `Bearer ${loginData.accessToken}`,
-        },
+        headers: { Authorization: `Bearer ${loginData.accessToken}` },
       });
-
       const profile = await profileResponse.json().catch(() => ({}));
-
-      if (!profileResponse.ok) {
-        throw new Error("Login succeeded, but profile retrieval failed");
-      }
+      if (!profileResponse.ok) throw new Error("Login succeeded, but profile retrieval failed");
 
       setUser(profile);
       setLoginOpen(false);
       setAuthForm({ fullName: "", email: "", password: "" });
-      setNotice(`Welcome, ${profile.fullName || profile.email}!`);
+      notify(`Welcome, ${profile.fullName || profile.email}!`);
     } catch (error) {
       setAuthError(error.message || "Something went wrong");
     } finally {
@@ -198,20 +210,23 @@ function App() {
   function logout() {
     sessionStorage.removeItem("shopsphere_token");
     setUser(null);
-    setNotice("You have been signed out");
+    notify("You have been signed out");
   }
 
-  const filtered = useMemo(
-    () => searchResults === null ? products : searchResults,
-    [products, searchResults]
-  );
+  const filtered = useMemo(() => {
+    const source = searchResults === null ? products : searchResults;
+    const sorted = [...source];
+    if (sort === "price-low") sorted.sort((a, b) => a.price - b.price);
+    if (sort === "price-high") sorted.sort((a, b) => b.price - a.price);
+    if (sort === "name") sorted.sort((a, b) => a.name.localeCompare(b.name));
+    return sorted;
+  }, [products, searchResults, sort]);
 
   function handleSearchChange(value) {
     setSearch(value);
     setSearchError("");
     if (!value.trim() && category === "All") {
       setSearchResults(null);
-      setSearchError("");
       setSearchLoading(false);
     }
   }
@@ -219,25 +234,27 @@ function App() {
   function selectCategory(nextCategory) {
     setCategory(nextCategory);
     setSearchError("");
+    setMobileMenuOpen(false);
     if (nextCategory === "All" && !search.trim()) {
       setSearchResults(null);
-      setSearchError("");
       setSearchLoading(false);
     }
+    document.getElementById("collection")?.scrollIntoView({ behavior: "smooth", block: "start" });
   }
 
-  const count = cart.reduce((sum, item) => sum + item.qty, 0);
-  const total = cart.reduce((sum, item) => sum + item.price * item.qty, 0);
+  const cartCount = cart.reduce((sum, item) => sum + item.qty, 0);
+  const cartTotal = cart.reduce((sum, item) => sum + item.price * item.qty, 0);
 
   function addToCart(product) {
+    if (product.stock <= 0) return;
     setCart(current => {
       const found = current.find(item => item.id === product.id);
+      if (found && found.qty >= product.stock) return current;
       return found
         ? current.map(item => item.id === product.id ? { ...item, qty: item.qty + 1 } : item)
         : [...current, { ...product, qty: 1 }];
     });
-    setNotice(`${product.name} added to cart`);
-    setTimeout(() => setNotice(""), 2200);
+    notify(`${product.name} added to your bag`);
   }
 
   function changeQty(id, amount) {
@@ -248,201 +265,240 @@ function App() {
       .filter(item => item.qty > 0));
   }
 
-  return (
-    <div className="app">
-      <div className="announcement">FREE DELIVERY ON ORDERS ABOVE ₹999 &nbsp; · &nbsp; SHOP THE LATEST COLLECTION</div>
+  function toggleWishlist(id) {
+    setWishlist(current => current.includes(id)
+      ? current.filter(item => item !== id)
+      : [...current, id]);
+  }
 
-      <header className="header">
-        <a className="logo" href="#"><span className="logo-mark">S</span> ShopSphere<span className="logo-dot">.</span></a>
-        <div className="search">
-          <span>⌕</span>
-          <input value={search} onChange={e => handleSearchChange(e.target.value)} placeholder="Search products, brands and more..." />
-          <button onClick={() => selectCategory("All")}>Search</button>
-        </div>
-        <div className="header-actions">
-          <button
-            className="text-button"
-            onClick={() => user ? logout() : (setAuthMode("login"), setAuthError(""), setLoginOpen(true))}
-          >
-            ♙ <span>{user ? `${user.fullName || user.email} · Logout` : "Account"}</span>
+  function scrollToCollection() {
+    setCategory("All");
+    setSearch("");
+    setSearchResults(null);
+    document.getElementById("collection")?.scrollIntoView({ behavior: "smooth" });
+  }
+
+  return (
+    <div className="shop-app">
+      <div className="announcement-bar">
+        <span>Complimentary delivery on orders over ₹999</span>
+        <span className="announcement-divider">/</span>
+        <span>A considered way to shop</span>
+      </div>
+
+      <header className="site-header">
+        <a className="brand" href="#" aria-label="ShopSphere home" onClick={() => window.scrollTo({ top: 0, behavior: "smooth" })}>
+          <span className="brand-symbol">s.</span>
+          <span className="brand-name">shopsphere</span>
+        </a>
+
+        <nav className={mobileMenuOpen ? "main-nav is-open" : "main-nav"} aria-label="Main navigation">
+          <button className={category === "All" ? "nav-item current" : "nav-item"} onClick={() => selectCategory("All")}>Discover</button>
+          {categories.filter(item => item !== "All").map(item => (
+            <button key={item} className={category === item ? "nav-item current" : "nav-item"} onClick={() => selectCategory(item)}>{item}</button>
+          ))}
+        </nav>
+
+        <div className="header-tools">
+          <label className="header-search">
+            <Search size={17} strokeWidth={1.7} />
+            <input value={search} onChange={event => handleSearchChange(event.target.value)} placeholder="Search the edit" aria-label="Search products" />
+            {search && <button type="button" onClick={() => handleSearchChange("")} aria-label="Clear search"><X size={15} /></button>}
+          </label>
+          <button className="icon-action account-action" onClick={() => user ? logout() : (setAuthMode("login"), setAuthError(""), setLoginOpen(true))} aria-label={user ? "Sign out" : "Account"}>
+            <UserRound size={19} strokeWidth={1.6} />
+            <span>{user ? "Sign out" : "Account"}</span>
           </button>
-          <button className="cart-button" onClick={() => setCartOpen(true)}>🛍 <span>Cart</span><b>{count}</b></button>
+          <button className="icon-action bag-action" onClick={() => setCartOpen(true)} aria-label={`Shopping bag, ${cartCount} items`}>
+            <ShoppingBag size={19} strokeWidth={1.6} />
+            <span>Bag</span><b>{cartCount}</b>
+          </button>
+          <button className="mobile-menu-toggle" onClick={() => setMobileMenuOpen(value => !value)} aria-label="Toggle navigation">
+            {mobileMenuOpen ? <X size={22} /> : <Menu size={22} />}
+          </button>
         </div>
       </header>
 
-      <nav className="nav">
-        <div className="nav-inner">
-          <span className="nav-label">EXPLORE</span>
-          {categories.map(c => <button key={c} className={category === c ? "nav-link active" : "nav-link"} onClick={() => setCategory(c)}>{c === "All" ? "All Products" : c}</button>)}
-          <span className="nav-spacer" />
-          <span className="nav-promo">✨ Discover something new</span>
-        </div>
-      </nav>
-
       <main>
-        <section className="hero">
-          <div className="hero-content">
-            <span className="eyebrow">THE NEW SEASON IS HERE</span>
-            <h1>Find your next<br /><em>favourite thing.</em></h1>
-            <p>Thoughtfully picked products. Everyday essentials.<br />A better way to shop, all in one place.</p>
-            <button className="primary-button" onClick={() => { setCategory("All"); document.getElementById("products").scrollIntoView({ behavior: "smooth" }); }}>Explore collection <span>→</span></button>
-            <div className="hero-trust"><span>✓</span> Secure accounts <span>✓</span> Quality picks <span>✓</span> Easy shopping</div>
+        <section className="hero-section">
+          <div className="hero-copy">
+            <div className="eyebrow"><span className="eyebrow-line" /> THE EVERYDAY EDITION · VOL. 01</div>
+            <h1>Good things.<br /><em>Well chosen.</em></h1>
+            <p>A thoughtful collection of things to use, wear and live with. Discover pieces that make the everyday feel a little more considered.</p>
+            <button className="dark-button" onClick={scrollToCollection}>Explore the collection <ArrowUpRight size={16} /></button>
+            <div className="hero-footnote"><span>01</span><span>Objects for a life in motion</span></div>
           </div>
-          <div className="hero-image">
-            <img src="https://images.unsplash.com/photo-1441986300917-64674bd600d8?w=1000&q=85" alt="Modern shopping collection" />
-            <div className="hero-card"><strong>Curated for you</strong><span>Everyday finds, elevated.</span></div>
+          <div className="hero-visual">
+            <img src="https://images.unsplash.com/photo-1441986300917-64674bd600d8?auto=format&fit=crop&w=1500&q=90" alt="Curated contemporary retail space" />
+            <div className="hero-image-caption"><span>THE SHOPSPHERE JOURNAL</span><span>Discover your point of view <ArrowUpRight size={13} /></span></div>
+            <div className="hero-index">01 — 03</div>
           </div>
         </section>
 
-        <section className="benefits">
-          <div><span>🚚</span><section><b>Free delivery</b><small>On orders above ₹999</small></section></div>
-          <div><span>🔒</span><section><b>Secure payments</b><small>Your data stays protected</small></section></div>
-          <div><span>↩</span><section><b>Easy returns</b><small>Simple return experience</small></section></div>
-          <div><span>♡</span><section><b>Made for you</b><small>Products worth discovering</small></section></div>
+        <section className="promise-strip" aria-label="Shopping benefits">
+          <div><Truck size={19} strokeWidth={1.5} /><span><strong>Thoughtful delivery</strong><small>Free over ₹999</small></span></div>
+          <div><ShieldCheck size={19} strokeWidth={1.5} /><span><strong>Secure by design</strong><small>Your account, protected</small></span></div>
+          <div><RotateCcw size={19} strokeWidth={1.5} /><span><strong>Easy to explore</strong><small>A simple shopping experience</small></span></div>
+          <div><Sparkles size={19} strokeWidth={1.5} /><span><strong>Always discovering</strong><small>Fresh finds, all in one place</small></span></div>
         </section>
 
-        <section className="products-section" id="products">
-          <div className="section-heading">
-            <div><span className="eyebrow">THE SHOPSPHERE EDIT</span><h2>{category === "All" ? "Discover our collection" : category}</h2><p>Good finds. Great prices. Just for you.</p></div>
-            <span className="result-count">{filtered.length} products</span>
+        <section className="category-section">
+          <div className="section-kicker">A WORLD OF GOOD THINGS <span>02 / CATEGORIES</span></div>
+          <div className="category-heading">
+            <h2>Find your <em>kind of thing.</em></h2>
+            <p>Different interests. One considered destination.</p>
           </div>
-          <div className="category-pills">
-            {categories.map(c => <button key={c} onClick={() => selectCategory(c)} className={category === c ? "pill selected" : "pill"}>{c}</button>)}
+          <div className="category-grid">
+            {categoryEditorial.map((item, index) => (
+              <button className="category-tile" key={item.name} onClick={() => selectCategory(item.name)}>
+                <img src={imageUrl(item.image, 900)} alt="" loading="lazy" />
+                <span className="category-shade" />
+                <span className="category-number">0{index + 1}</span>
+                <span className="category-copy"><small>{item.note}</small><strong>{item.name}</strong></span>
+                <span className="category-arrow"><ArrowUpRight size={18} /></span>
+              </button>
+            ))}
           </div>
+        </section>
+
+        <section className="collection-section" id="collection">
+          <div className="section-kicker">THE SHOPSPHERE SELECTION <span>03 / THE COLLECTION</span></div>
+          <div className="collection-heading">
+            <div>
+              <h2>{search ? "Search results" : category === "All" ? "The considered collection." : `The ${category.toLowerCase()} edit.`}</h2>
+              <p>{search ? `Showing matches for “${search}”` : "Useful, beautiful, and ready for everyday life."}</p>
+            </div>
+            <div className="collection-controls">
+              <span>{filtered.length} pieces</span>
+              <label className="sort-control">Sort <ChevronDown size={14} />
+                <select value={sort} onChange={event => setSort(event.target.value)} aria-label="Sort products">
+                  <option value="featured">Featured</option>
+                  <option value="price-low">Price: low to high</option>
+                  <option value="price-high">Price: high to low</option>
+                  <option value="name">Name</option>
+                </select>
+              </label>
+            </div>
+          </div>
+
+          <div className="filter-row">
+            {categories.map(item => (
+              <button key={item} className={category === item ? "filter-chip active" : "filter-chip"} onClick={() => selectCategory(item)}>{item === "All" ? "Everything" : item}</button>
+            ))}
+          </div>
+
           {productsError && searchResults === null && (
-            <div className="status-panel error-panel" role="alert">
-              <p>{productsError}</p>
-              <button className="secondary-button" onClick={() => window.location.reload()}>Retry</button>
+            <div className="status-message error-message" role="alert">
+              <p>{productsError}</p><button className="outline-button" onClick={() => window.location.reload()}>Try again</button>
             </div>
           )}
           {searchError && (
-            <div className="status-panel error-panel" role="alert">
-              <p>{searchError}</p>
-              <button className="secondary-button" onClick={() => setSearchRetry(value => value + 1)}>Retry search</button>
+            <div className="status-message error-message" role="alert">
+              <p>{searchError}</p><button className="outline-button" onClick={() => setSearchRetry(value => value + 1)}>Retry search</button>
             </div>
           )}
           {productsLoading && searchResults === null ? (
-            <div className="status-panel" role="status">Loading the ShopSphere collection…</div>
+            <div className="status-message" role="status">Gathering the collection…</div>
           ) : searchLoading ? (
-            <div className="status-panel" role="status">Searching products…</div>
+            <div className="status-message" role="status">Finding your good things…</div>
           ) : !productsError && !searchError && (
-          <div className="product-grid">
-            {filtered.map(p => (
-              <article className="product-card" key={p.id}>
-                <div className="product-image">
-                  <img src={getProductImageUrl(p.image)} alt={p.name} loading="lazy" decoding="async" />
-                  {p.tag && <span className="product-tag">{p.tag}</span>}
-                  <button className="heart" title="Save product" onClick={() => setNotice("Wishlist feature coming soon")}>♡</button>
-                </div>
-                <div className="product-info">
-                  <span className="product-category">{p.category}</span>
-                  <h3>{p.name}</h3>
-                  {p.description && <p className="product-description">{p.description}</p>}
-                  <div className="product-stock">{p.stock > 0 ? `${p.stock} available` : "Out of stock"}</div>
-                  <div className="product-bottom">
-                    <div><strong>₹{p.price.toLocaleString("en-IN")}</strong></div>
-                    <button className="add-button" aria-label={`Add ${p.name} to cart`} disabled={p.stock <= 0 || cart.some(item => item.id === p.id && item.qty >= p.stock)} onClick={() => addToCart(p)}>+ Add</button>
+            <div className="product-grid">
+              {filtered.map((product, index) => (
+                <article className="product-card" key={product.id}>
+                  <div className="product-image-wrap">
+                    <button className="product-image-button" onClick={() => setSelectedProduct(product)} aria-label={`View ${product.name}`}>
+                      <img src={imageUrl(product.image, 850)} alt={product.name} loading="lazy" decoding="async" />
+                    </button>
+                    {product.tag && <span className="product-label">{product.tag}</span>}
+                    <button className={wishlist.includes(product.id) ? "wishlist-button saved" : "wishlist-button"} onClick={() => toggleWishlist(product.id)} aria-label={wishlist.includes(product.id) ? "Remove from wishlist" : "Add to wishlist"}>
+                      <Heart size={17} fill={wishlist.includes(product.id) ? "currentColor" : "none"} strokeWidth={1.6} />
+                    </button>
+                    <button className="quick-view-button" onClick={() => setSelectedProduct(product)}>Quick view <ArrowUpRight size={14} /></button>
                   </div>
-                </div>
-              </article>
-            ))}
-          </div>
+                  <div className="product-meta"><span>{product.category}</span><span>№ {String(index + 1).padStart(2, "0")}</span></div>
+                  <button className="product-name-button" onClick={() => setSelectedProduct(product)}>{product.name}</button>
+                  {product.description && <p className="product-description">{product.description}</p>}
+                  <div className="product-purchase-row">
+                    <div><strong>{money(product.price)}</strong><small>{product.stock > 0 ? "In the collection" : "Currently unavailable"}</small></div>
+                    <button className="add-button" disabled={product.stock <= 0 || cart.some(item => item.id === product.id && item.qty >= product.stock)} onClick={() => addToCart(product)} aria-label={`Add ${product.name} to bag`}>
+                      <Plus size={16} /> Add
+                    </button>
+                  </div>
+                </article>
+              ))}
+            </div>
           )}
           {!productsLoading && !searchLoading && !productsError && !searchError && filtered.length === 0 && (
-            <div className="empty" role="status">No products found. Try another search or category.</div>
+            <div className="empty-state"><Search size={25} /><h3>Nothing found just yet.</h3><p>Try another search or explore a different category.</p><button className="outline-button" onClick={() => { setSearch(""); selectCategory("All"); }}>View everything</button></div>
           )}
         </section>
 
-        <section className="newsletter">
-          <div><span className="eyebrow">STAY IN THE LOOP</span><h2>A little something<br />good in your inbox.</h2><p>New arrivals, special finds and updates from ShopSphere.</p></div>
-          <form onSubmit={e => { e.preventDefault(); setNotice("Newsletter signup is not connected yet."); }}>
-            <input type="email" required placeholder="Enter your email address" aria-label="Email address" />
-            <button className="primary-button" type="submit">Notify me →</button>
-          </form>
+        <section className="closing-note">
+          <div className="closing-mark">s.</div>
+          <div><span className="eyebrow">A NOTE FROM SHOPSPHERE</span><h2>Less noise.<br /><em>More good things.</em></h2></div>
+          <p>We believe shopping should feel simple: discover something useful, find something you love, and make it part of your everyday.</p>
+          <button onClick={scrollToCollection}>Back to the collection <ArrowRight size={16} /></button>
         </section>
       </main>
 
-      <footer><a className="logo" href="#"><span className="logo-mark">S</span> ShopSphere<span className="logo-dot">.</span></a><span>Discover more. Shop better.</span><span>© 2026 ShopSphere</span></footer>
+      <footer className="site-footer">
+        <a className="brand" href="#" onClick={() => window.scrollTo({ top: 0, behavior: "smooth" })}><span className="brand-symbol">s.</span><span className="brand-name">shopsphere</span></a>
+        <span>Objects for a life in motion.</span>
+        <span>© 2026 ShopSphere</span>
+      </footer>
 
-      {notice && <div className="toast">✓ &nbsp;{notice}</div>}
+      {notice && <div className="toast-message" role="status"><Check size={16} /> {notice}</div>}
 
-      {cartOpen && <div className="overlay" onClick={() => setCartOpen(false)}>
-        <aside className="drawer" onClick={e => e.stopPropagation()}>
-          <div className="drawer-heading"><h2>Your cart ({count})</h2><button onClick={() => setCartOpen(false)}>✕</button></div>
-          {cart.length === 0 ? <div className="empty-cart"><span>🛍</span><h3>Your cart is waiting</h3><p>Discover something you love.</p><button className="primary-button" onClick={() => setCartOpen(false)}>Continue shopping</button></div> :
-            <><div className="cart-items">{cart.map(item => <div className="cart-item" key={item.id}>
-              <img src={getProductImageUrl(item.image)} alt={item.name} loading="lazy" decoding="async" />
-              <div className="cart-item-info"><b>{item.name}</b><strong>₹{item.price.toLocaleString("en-IN")}</strong><div className="quantity"><button aria-label={`Decrease quantity of ${item.name}`} onClick={() => changeQty(item.id, -1)}>−</button><span>{item.qty}</span><button aria-label={`Increase quantity of ${item.name}`} disabled={item.qty >= item.stock} onClick={() => changeQty(item.id, 1)}>+</button></div></div>
-            </div>)}</div><div className="cart-footer"><div><span>Subtotal</span><strong>₹{total.toLocaleString("en-IN")}</strong></div><small>This demo cart is held only in this page session. Order placement and payment are not connected yet.</small><button className="primary-button" onClick={() => setNotice("Checkout is unavailable. No order or payment was created.")}>Checkout unavailable</button></div></>}
-        </aside>
-      </div>}
-
-      {loginOpen && <div className="overlay" onClick={() => setLoginOpen(false)}>
-        <div className="login-modal" onClick={e => e.stopPropagation()}>
-          <button className="modal-close" onClick={() => setLoginOpen(false)}>✕</button>
-          <span className="logo-mark">S</span>
-          <h2>{authMode === "login" ? "Welcome back" : "Create your account"}</h2>
-          <p>{authMode === "login" ? "Sign in to continue shopping." : "Join ShopSphere and discover something new."}</p>
-
-          <form onSubmit={handleAuthSubmit}>
-            {authMode === "register" && <>
-              <label>Full name</label>
-              <input
-                type="text"
-                required
-                minLength="2"
-                maxLength="100"
-                placeholder="Your full name"
-                value={authForm.fullName}
-                onChange={e => setAuthForm({ ...authForm, fullName: e.target.value })}
-              />
-            </>}
-
-            <label>Email address</label>
-            <input
-              type="email"
-              required
-              maxLength="255"
-              placeholder="you@example.com"
-              value={authForm.email}
-              onChange={e => setAuthForm({ ...authForm, email: e.target.value })}
-            />
-
-            <label>Password</label>
-            <input
-              type="password"
-              required
-              minLength="8"
-              maxLength="72"
-              placeholder="At least 8 characters"
-              value={authForm.password}
-              onChange={e => setAuthForm({ ...authForm, password: e.target.value })}
-            />
-
-            {authError && <p role="alert" style={{ color: "#c0392b" }}>{authError}</p>}
-
-            <button className="primary-button" type="submit" disabled={authLoading}>
-              {authLoading
-                ? "Please wait..."
-                : authMode === "login" ? "Sign in →" : "Create account →"}
-            </button>
-          </form>
-
-          <small>
-            {authMode === "login" ? "New to ShopSphere? " : "Already have an account? "}
-            <button
-              type="button"
-              className="text-button"
-              onClick={() => {
-                setAuthMode(authMode === "login" ? "register" : "login");
-                setAuthError("");
-              }}
-            >
-              {authMode === "login" ? "Create account" : "Sign in"}
-            </button>
-          </small>
+      {cartOpen && (
+        <div className="modal-backdrop" onClick={() => setCartOpen(false)}>
+          <aside className="cart-drawer" onClick={event => event.stopPropagation()} aria-label="Shopping bag">
+            <div className="drawer-header"><div><span className="eyebrow">YOUR SELECTION</span><h2>Your bag <small>({cartCount})</small></h2></div><button className="close-button" onClick={() => setCartOpen(false)} aria-label="Close bag"><X /></button></div>
+            {cart.length === 0 ? (
+              <div className="empty-bag"><ShoppingBag size={34} strokeWidth={1.3} /><h3>A little room for something good.</h3><p>Your bag is currently empty.</p><button className="dark-button" onClick={() => setCartOpen(false)}>Continue exploring <ArrowRight size={15} /></button></div>
+            ) : (
+              <>
+                <div className="cart-lines">{cart.map(item => (
+                  <div className="cart-line" key={item.id}>
+                    <img src={imageUrl(item.image, 260)} alt={item.name} />
+                    <div className="cart-line-copy"><span>{item.category}</span><strong>{item.name}</strong><b>{money(item.price)}</b><div className="quantity-control"><button onClick={() => changeQty(item.id, -1)} aria-label={`Decrease ${item.name} quantity`}><Minus size={13} /></button><span>{item.qty}</span><button onClick={() => changeQty(item.id, 1)} disabled={item.qty >= item.stock} aria-label={`Increase ${item.name} quantity`}><Plus size={13} /></button></div></div>
+                  </div>
+                ))}</div>
+                <div className="drawer-total"><div><span>Subtotal</span><strong>{money(cartTotal)}</strong></div><p>This demo bag is held in the current page session. Order placement and payment are not connected yet.</p><button className="dark-button full-button" onClick={() => notify("Checkout is not connected yet. No order or payment was created.")}>Checkout coming soon <ArrowRight size={15} /></button></div>
+              </>
+            )}
+          </aside>
         </div>
-      </div>}
+      )}
+
+      {loginOpen && (
+        <div className="modal-backdrop centered-backdrop" onClick={() => setLoginOpen(false)}>
+          <div className="auth-modal" onClick={event => event.stopPropagation()}>
+            <button className="close-button auth-close" onClick={() => setLoginOpen(false)} aria-label="Close account dialog"><X /></button>
+            <span className="brand-symbol auth-symbol">s.</span>
+            <span className="eyebrow">YOUR SHOPSPHERE ACCOUNT</span>
+            <h2>{authMode === "login" ? "Welcome back." : "A good place to start."}</h2>
+            <p>{authMode === "login" ? "Sign in to pick up where you left off." : "Create an account and make yourself at home."}</p>
+            <form onSubmit={handleAuthSubmit}>
+              {authMode === "register" && <label>Full name<input type="text" required minLength="2" maxLength="100" placeholder="Your full name" value={authForm.fullName} onChange={event => setAuthForm({ ...authForm, fullName: event.target.value })} /></label>}
+              <label>Email address<input type="email" required maxLength="255" placeholder="you@example.com" value={authForm.email} onChange={event => setAuthForm({ ...authForm, email: event.target.value })} /></label>
+              <label>Password<input type="password" required minLength="8" maxLength="72" placeholder="At least 8 characters" value={authForm.password} onChange={event => setAuthForm({ ...authForm, password: event.target.value })} /></label>
+              {authError && <p className="auth-error" role="alert">{authError}</p>}
+              <button className="dark-button full-button" type="submit" disabled={authLoading}>{authLoading ? "Please wait…" : authMode === "login" ? "Sign in" : "Create account"} <ArrowRight size={15} /></button>
+            </form>
+            <div className="auth-switch">{authMode === "login" ? "New around here?" : "Already have an account?"}<button onClick={() => { setAuthMode(authMode === "login" ? "register" : "login"); setAuthError(""); }}>{authMode === "login" ? "Create an account" : "Sign in"}</button></div>
+          </div>
+        </div>
+      )}
+
+      {selectedProduct && (
+        <div className="modal-backdrop centered-backdrop" onClick={() => setSelectedProduct(null)}>
+          <div className="quick-view-modal" onClick={event => event.stopPropagation()}>
+            <button className="close-button quick-close" onClick={() => setSelectedProduct(null)} aria-label="Close product details"><X /></button>
+            <div className="quick-view-image"><img src={imageUrl(selectedProduct.image, 1000)} alt={selectedProduct.name} /></div>
+            <div className="quick-view-copy"><span className="eyebrow">{selectedProduct.category} · SHOPSPHERE SELECTION</span><h2>{selectedProduct.name}</h2><strong className="quick-price">{money(selectedProduct.price)}</strong><p>{selectedProduct.description || "A considered addition to your everyday collection."}</p><span className="quick-stock">{selectedProduct.stock > 0 ? `${selectedProduct.stock} available` : "Currently unavailable"}</span><button className="dark-button full-button" disabled={selectedProduct.stock <= 0 || cart.some(item => item.id === selectedProduct.id && item.qty >= selectedProduct.stock)} onClick={() => { addToCart(selectedProduct); setSelectedProduct(null); }}>Add to bag <ArrowRight size={15} /></button></div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
