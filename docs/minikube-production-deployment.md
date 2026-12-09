@@ -5,8 +5,7 @@
 After pulling the branch, from the repository root:
 
 ```bash
-chmod +x scripts/deploy-minikube-production.sh
-./scripts/deploy-minikube-production.sh
+bash scripts/deploy-minikube-production.sh
 ```
 
 The script expects the existing `shopsphere` Minikube profile, the `shopsphere` and
