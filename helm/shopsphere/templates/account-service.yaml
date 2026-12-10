@@ -35,8 +35,8 @@ spec:
           imagePullPolicy: {{ .Values.account.image.pullPolicy }}
           securityContext:
             runAsNonRoot: true
-            runAsUser: 10001
-            runAsGroup: 10001
+            runAsUser: 65532
+            runAsGroup: 65532
             allowPrivilegeEscalation: false
             readOnlyRootFilesystem: true
             capabilities:
