@@ -21,7 +21,6 @@ public class ProductEventOutbox {
     @Column(nullable = false, length = 120)
     private String routingKey;
 
-    @Column(nullable = false)
     @Column(name = "created_at", nullable = false)
     private Instant createdAt;
 
