@@ -78,13 +78,13 @@ Do not use `helm uninstall` as a cleanup shortcut. It removes resources owned by
 Run the read-only audit:
 
 ```bash
-./scripts/audit-minikube-cleanup.sh
+bash scripts/audit-minikube-cleanup.sh
 ```
 
 After reviewing its output and after the Helm release is healthy, the explicit pause/cleanup action is:
 
 ```bash
-./scripts/audit-minikube-cleanup.sh --apply
+bash scripts/audit-minikube-cleanup.sh --apply
 ```
 
 The apply mode asks for confirmation, scales Search and RabbitMQ to zero if present, and removes only the obsolete RabbitMQ/Search NetworkPolicies listed in the script. It does not delete PVCs, PVs, databases, Secrets, namespaces, or Services. RabbitMQ's existing PVC is retained.
