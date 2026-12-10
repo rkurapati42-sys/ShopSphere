@@ -39,3 +39,18 @@ spec:
     matchLabels:
       app: product-service
 {{- end }}
+
+{{- if and .Values.search.enabled .Values.search.pdb.enabled (gt (int .Values.search.replicas) 1) }}
+---
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: search-service-pdb
+  labels:
+    {{- include "shopsphere.labels" . | nindent 4 }}
+spec:
+  minAvailable: {{ .Values.search.pdb.minAvailable }}
+  selector:
+    matchLabels:
+      app: search-service
+{{- end }}
