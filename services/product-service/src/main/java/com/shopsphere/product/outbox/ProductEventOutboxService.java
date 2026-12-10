@@ -1,6 +1,7 @@
 package com.shopsphere.product.outbox;
 
 import com.shopsphere.product.events.ProductEvent;
+import java.util.Locale;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
@@ -29,7 +30,7 @@ public class ProductEventOutboxService {
         }
         try {
             String payload = mapper.writeValueAsString(event);
-            String routingKey = "product." + event.eventType().toLowerCase();
+            String routingKey = "product." + event.eventType().toLowerCase(Locale.ROOT);
             repository.save(new ProductEventOutbox(
                 event.eventId(), payload, routingKey, event.occurredAt()));
         } catch (Exception ex) {
