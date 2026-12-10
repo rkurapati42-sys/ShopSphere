@@ -40,7 +40,7 @@ spec:
       app: product-service
 {{- end }}
 
-{{- if and .Values.search.enabled .Values.search.pdb.enabled (gt (int .Values.search.replicas) 1) }}
+{{- if and .Values.search.enabled .Values.search.pdb.enabled }}
 ---
 apiVersion: policy/v1
 kind: PodDisruptionBudget
@@ -53,4 +53,19 @@ spec:
   selector:
     matchLabels:
       app: search-service
+{{- end }}
+
+{{- if and .Values.rabbitmq.enabled .Values.rabbitmq.pdb.enabled }}
+---
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: rabbitmq-pdb
+  labels:
+    {{- include "shopsphere.labels" . | nindent 4 }}
+spec:
+  minAvailable: {{ .Values.rabbitmq.pdb.minAvailable }}
+  selector:
+    matchLabels:
+      app: rabbitmq
 {{- end }}
