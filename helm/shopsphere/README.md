@@ -66,6 +66,27 @@ helm template shopsphere ./helm/shopsphere --namespace shopsphere > /tmp/shopsph
 
 Review that the rendered manifest includes RabbitMQ, Search, `/api/search`, the outbox-enabled Product configuration, the Search DB init container, and all broker/database NetworkPolicies.
 
+## Build and load the application images
+
+The chart deliberately uses new, unique tags for the code/configuration in this branch. Build and load these images into the `shopsphere` Minikube profile before installing; do not reuse an old `v2` image for the Product or Search code:
+
+```bash
+cd ~/ShopSphere
+
+docker build -t shopsphere/account-service:helm-v1 \
+  -f services/account-service/Dockerfile services/account-service
+docker build -t shopsphere/product-service:outbox-v1 \
+  -f services/product-service/Dockerfile services/product-service
+docker build -t shopsphere/search-service:messaging-v1 \
+  -f services/search-service/Dockerfile services/search-service
+
+minikube image load shopsphere/account-service:helm-v1 -p shopsphere
+minikube image load shopsphere/product-service:outbox-v1 -p shopsphere
+minikube image load shopsphere/search-service:messaging-v1 -p shopsphere
+```
+
+The Frontend image remains `shopsphere/frontend:v1`. RabbitMQ and the Search init-container PostgreSQL client are pulled from their configured upstream images when they are not already cached.
+
 ## Preflight and adopt existing resources
 
 First confirm the cluster and required resources:
