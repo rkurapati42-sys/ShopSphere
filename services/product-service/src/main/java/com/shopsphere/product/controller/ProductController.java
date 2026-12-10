@@ -30,7 +30,7 @@ public class ProductController {
         Product product = new Product();
         apply(product, request);
         Product saved = repository.save(product);
-        events.publishEvent(ProductEvent.from("CREATED", saved));
+        outbox.record(ProductEvent.from("CREATED", saved));
         return ResponseEntity.status(HttpStatus.CREATED).body(saved);
     }
 
@@ -59,7 +59,7 @@ public class ProductController {
         return repository.findById(id).<ResponseEntity<?>>map(product -> {
             apply(product, request);
             Product saved = repository.save(product);
-            events.publishEvent(ProductEvent.from("UPDATED", saved));
+            outbox.record(ProductEvent.from("UPDATED", saved));
             return ResponseEntity.ok(saved);
         }).orElseGet(() -> ResponseEntity.status(HttpStatus.NOT_FOUND).body(Map.of("error", "Product not found")));
     }
@@ -70,7 +70,7 @@ public class ProductController {
         return repository.findById(id).<ResponseEntity<?>>map(product -> {
             product.setActive(false);
             Product saved = repository.save(product);
-            events.publishEvent(ProductEvent.from("DELETED", saved));
+            outbox.record(ProductEvent.from("DELETED", saved));
             return ResponseEntity.noContent().build();
         }).orElseGet(() -> ResponseEntity.status(HttpStatus.NOT_FOUND).body(Map.of("error", "Product not found")));
     }
