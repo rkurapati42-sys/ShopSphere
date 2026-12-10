@@ -1,46 +1,87 @@
 # ShopSphere Helm chart
 
-This chart manages the application workloads in the `shopsphere` namespace:
+This chart deploys the ShopSphere application layer into the existing `shopsphere` namespace:
 
+- Frontend (2 replicas) and NGINX Ingress routes
 - Account Service
-- Product Service
-- Frontend and NGINX Ingress
-- Application-namespace NetworkPolicies
-- Frontend, Account, and Product PodDisruptionBudgets
+- Product Service with a transactional outbox publisher
+- RabbitMQ StatefulSet, headless Service, and persistent volume claim template
+- Search Service (HTTP API and RabbitMQ consumer)
+- Search database bootstrap Job
+- Default-deny, DNS, ingress, PostgreSQL, RabbitMQ, and service-to-service NetworkPolicies
+- PodDisruptionBudgets where replica counts support them
 
-RabbitMQ and Search are intentionally excluded while messaging is paused. Product continues to use PostgreSQL; its RabbitMQ credentials and broker connection are not injected by this chart. Cart, Order, Billing, and File scaffolds are optional and disabled by default.
+## Event-driven product search
 
-## Resources deliberately outside this release
+1. Product create/update/delete and its outbox row commit in the same PostgreSQL transaction.
+2. The Product outbox publisher sends persistent messages to the durable `shopsphere.events` topic exchange.
+3. Publisher confirms and mandatory returns are checked. Failed or unroutable messages remain in the outbox and retry with backoff.
+4. Search declares the durable `search.product.events` queue, binding, dead-letter exchange, and dead-letter queue.
+5. Search consumes events and updates `shopsphere_search.search_products`.
 
-The chart does **not** create, replace, or delete:
+This is an at-least-once delivery design: a process can crash after RabbitMQ confirms a message but before the outbox row is marked published, so consumers must remain idempotent. Published outbox rows are retained for seven days. The current Search consumer updates by product ID and source timestamp.
 
-- The PostgreSQL Deployment, Service, Secret, or PVC in `shopsphere-data`
-- Any PostgreSQL database or table
-- RabbitMQ StatefulSet, Service, Secret, PVC, or data
-- Namespaces, ResourceQuotas, StorageClasses, or PersistentVolumes
+## Required existing dependencies and Secrets
 
-The existing PostgreSQL Service is expected at `postgres.shopsphere-data.svc.cluster.local:5432`. Existing application Secrets must already exist in the `shopsphere` namespace:
+PostgreSQL remains an independently managed dependency in `shopsphere-data`; this chart does not take ownership of its Deployment, Service, Secret, PVC, PV, or database files. The PostgreSQL Service must be available at `postgres.shopsphere-data.svc.cluster.local:5432`.
 
-- `account-service-secret`: `DB_USERNAME`, `DB_PASSWORD`, `JWT_SECRET`
-- `product-service-secret`: `DB_USERNAME`, `DB_PASSWORD`
+These Secrets must exist in the `shopsphere` namespace before installation:
 
-Secret values must never be committed to this repository or placed in values files.
+| Secret | Required keys | Used by |
+|---|---|---|
+| `account-service-secret` | `DB_USERNAME`, `DB_PASSWORD`, `JWT_SECRET` | Account |
+| `product-service-secret` | `DB_USERNAME`, `DB_PASSWORD` | Product |
+| `rabbitmq-secret` | `RABBITMQ_DEFAULT_USER`, `RABBITMQ_DEFAULT_PASS` | RabbitMQ, Product, Search |
+| `shopsphere-postgres-secret` | `POSTGRES_USER`, `POSTGRES_PASSWORD` | Search DB bootstrap and Search |
+
+The `shopsphere-postgres-secret` used by the application namespace is a Secret copy of the credentials held in `shopsphere-data`. Keep the copies synchronized during credential rotation. Never commit secret values or place them in Helm values.
+
+Check only Secret names and key metadata before deployment; do not print Secret data:
+
+```bash
+kubectl get secrets -n shopsphere
+kubectl get secrets -n shopsphere-data
+```
+
+## Persistent data and safe RabbitMQ adoption
+
+The existing RabbitMQ StatefulSet uses the claim template `rabbitmq-data`, storage class `standard`, and a 2Gi volume. This chart preserves those immutable claim-template settings and explicitly sets PVC retention to `Retain`. Adopting the StatefulSet updates its probes/resources and restarts the broker, but it must reuse the existing `rabbitmq-data-rabbitmq-0` PVC.
+
+Do not delete the RabbitMQ StatefulSet's PVC, PostgreSQL PVC/PV, namespaces, or database resources to make Helm installation succeed. Do not run `helm uninstall` as a cleanup shortcut.
+
+RabbitMQ currently runs as a **single-node broker** in this Minikube profile. Persistent storage and publisher confirms improve durability, but one broker node is not highly available. A true production RabbitMQ deployment should use the RabbitMQ Cluster Operator with a three-member cluster and quorum queues, plus tested backups and recovery.
+
+## Resource sizing for this Minikube profile
+
+Default requests and limits are intentionally sized to fit the existing `shopsphere-quota` (1.5 CPU / 1500Mi requests and 3 CPU / 3Gi limits), including the Search database bootstrap Job. This is a constrained lab profile, not a production capacity recommendation. Scale only after measuring pod usage and updating ResourceQuota and node capacity together.
 
 ## Validate locally
 
 From the repository root:
 
 ```bash
-helm lint ./helm/shopsphere
-helm template shopsphere ./helm/shopsphere --namespace shopsphere
-helm template shopsphere ./helm/shopsphere --namespace shopsphere --debug > /tmp/shopsphere-rendered.yaml
+helm lint --strict ./helm/shopsphere
+helm template shopsphere ./helm/shopsphere --namespace shopsphere > /tmp/shopsphere-rendered.yaml
 ```
 
-Review the rendered YAML before changing the cluster. Confirm that the Ingress has no `/api/search` route and Product has no RabbitMQ Secret references.
+Review that the rendered manifest includes RabbitMQ, Search, `/api/search`, the outbox-enabled Product configuration, the Search DB bootstrap Job, and all broker/database NetworkPolicies.
 
-## Adopt the existing kubectl-managed resources
+## Preflight and adopt existing resources
 
-The current cluster resources were originally created with kubectl. Helm must take ownership of matching resources during migration. With Helm 4.3.x:
+First confirm the cluster and required resources:
+
+```bash
+minikube status -p shopsphere
+kubectl config use-context shopsphere
+kubectl get nodes -o wide
+kubectl get resourcequota shopsphere-quota -n shopsphere
+kubectl get pvc -n shopsphere
+kubectl get pvc -n shopsphere-data
+kubectl get statefulset rabbitmq -n shopsphere
+kubectl get secret account-service-secret product-service-secret rabbitmq-secret shopsphere-postgres-secret -n shopsphere
+```
+
+Render and review the server-side dry run. Helm 4.3.x supports `--take-ownership` for adopting the existing kubectl-managed application resources:
 
 ```bash
 helm upgrade --install shopsphere ./helm/shopsphere \
@@ -49,64 +90,65 @@ helm upgrade --install shopsphere ./helm/shopsphere \
   --dry-run=server
 ```
 
-Review the server-side dry run and confirm the existing resources and Secret names. Only then perform the real release:
+The Search database hook runs before install/upgrade and creates `shopsphere_search` only if it does not already exist. Confirm that the database Secret is present and PostgreSQL is reachable.
+
+After reviewing the dry run and confirming the existing RabbitMQ PVC will be retained, apply the release:
 
 ```bash
 helm upgrade --install shopsphere ./helm/shopsphere \
   --namespace shopsphere \
   --take-ownership \
   --wait \
-  --timeout 8m
+  --timeout 12m
 ```
 
-This is an adoption/update, not a clean-slate install. Do not delete the namespace or existing database resources to make Helm install succeed.
+This adoption/update restarts RabbitMQ to apply the longer startup timeout and higher resource allocation. It must not recreate its PVC.
+
+## Post-deployment verification
+
+```bash
+helm status shopsphere -n shopsphere
+kubectl get deploy,statefulset,pods,svc,ingress -n shopsphere -o wide
+kubectl get pvc -n shopsphere
+kubectl get networkpolicy -n shopsphere
+kubectl rollout status statefulset/rabbitmq -n shopsphere --timeout=12m
+kubectl rollout status deployment/product-service -n shopsphere --timeout=8m
+kubectl rollout status deployment/search-service -n shopsphere --timeout=8m
+kubectl logs deployment/product-service -n shopsphere --since=10m
+kubectl logs deployment/search-service -n shopsphere --since=10m
+```
+
+Create or update a product through the Product API, then query `/api/search/products` and verify that the event appears. Also inspect the RabbitMQ management interface only through a secured port-forward; do not expose port 15672 through the public Ingress.
 
 ## Rollback and inspection
 
 ```bash
 helm list -n shopsphere
-helm status shopsphere -n shopsphere
 helm history shopsphere -n shopsphere
 helm get manifest shopsphere -n shopsphere
 helm rollback shopsphere <REVISION> -n shopsphere --wait
 ```
 
-Do not use `helm uninstall` as a cleanup shortcut. It removes resources owned by the release.
+Rollback application changes deliberately. Do not roll back or delete persistent data blindly.
 
 ## Cleanup audit
 
-Run the read-only audit:
+The audit script is read-only. It lists workloads, services/endpoints, policies, PVCs/PVs, and Secret names. It does not scale down RabbitMQ or Search and does not delete network policies or persistent data:
 
 ```bash
 bash scripts/audit-minikube-cleanup.sh
 ```
 
-After reviewing its output and after the Helm release is healthy, the explicit pause/cleanup action is:
+## Production hardening still required beyond this Minikube deployment
 
-```bash
-bash scripts/audit-minikube-cleanup.sh --apply
-```
+For an internet-facing production environment, complete these before calling it highly available:
 
-The apply mode asks for confirmation, scales Search and RabbitMQ to zero if present, and removes only the obsolete RabbitMQ/Search NetworkPolicies listed in the script. It does not delete PVCs, PVs, databases, Secrets, namespaces, or Services. RabbitMQ's existing PVC is retained.
+- Three-node RabbitMQ cluster with quorum queues, TLS, user/vhost isolation, and tested backup/restore
+- Managed or HA PostgreSQL with automated backups, point-in-time recovery, and schema migrations (Flyway/Liquibase)
+- Multiple Account/Product/ Search replicas with HPA, topology spread, and replica-aware PDBs
+- TLS Ingress, DNS, cert-manager, WAF/rate limits, and external secret management
+- Immutable image digests from a secured registry, image scanning/signing, and a promotion pipeline
+- Metrics, logs, traces, alerting, queue-depth/DLQ monitoring, and an outbox backlog alert
+- Load, failure-injection, restore, and disaster-recovery tests
 
-## Important networking notes
-
-- Default-deny and DNS egress policies are included for the application namespace.
-- Account and Product egress to PostgreSQL is limited to TCP/5432 and the PostgreSQL pod selector in `shopsphere-data`.
-- NGINX Ingress Controller access is allowed only to the frontend, Account, and Product HTTP ports.
-- The frontend-to-Product policy is retained from the current manifest set.
-- The existing `shopsphere-data-allow-app` policy is outside this release. Review it separately before tightening PostgreSQL ingress; NetworkPolicy allow rules are additive.
-- NetworkPolicy enforcement depends on the Minikube CNI implementation.
-
-## Optional scaffolds
-
-The Cart, Order, Billing, and File process-level scaffolds are disabled by default. Enable them only after their images have been built and validated:
-
-```bash
-helm upgrade --install shopsphere ./helm/shopsphere \
-  --namespace shopsphere \
-  --take-ownership \
-  --set scaffolds.enabled=true
-```
-
-These are process-level API scaffolds, not complete persisted commerce workflows.
+This chart establishes production-oriented deployment and messaging patterns for the local lab; the single-node Minikube/RabbitMQ/PostgreSQL topology is not itself a highly available production platform.
