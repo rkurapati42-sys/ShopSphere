@@ -25,6 +25,40 @@ spec:
       terminationGracePeriodSeconds: 30
       nodeSelector:
         {{- toYaml .Values.nodeSelector | nindent 8 }}
+      automountServiceAccountToken: false
+      initContainers:
+        - name: ensure-search-database
+          image: postgres:17-alpine
+          imagePullPolicy: IfNotPresent
+          command:
+            - sh
+            - -ec
+            - |
+              until pg_isready -h postgres.shopsphere-data.svc.cluster.local -p 5432 -U "$POSTGRES_USER" -d postgres; do
+                sleep 3
+              done
+              exists="$(psql -h postgres.shopsphere-data.svc.cluster.local -U "$POSTGRES_USER" -d postgres -tAc "SELECT 1 FROM pg_database WHERE datname='shopsphere_search'")"
+              if [ "$exists" != "1" ]; then
+                createdb -h postgres.shopsphere-data.svc.cluster.local -U "$POSTGRES_USER" shopsphere_search
+              fi
+          env:
+            - name: POSTGRES_USER
+              valueFrom:
+                secretKeyRef:
+                  name: {{ .Values.search.database.secretName }}
+                  key: {{ .Values.search.database.usernameKey }}
+            - name: PGPASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: {{ .Values.search.database.secretName }}
+                  key: {{ .Values.search.database.passwordKey }}
+          resources:
+            requests:
+              cpu: 50m
+              memory: 64Mi
+            limits:
+              cpu: 100m
+              memory: 128Mi
       containers:
         - name: search-service
           image: "{{ .Values.search.image.repository }}:{{ .Values.search.image.tag }}"
