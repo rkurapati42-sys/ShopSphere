@@ -23,6 +23,10 @@ spec:
         {{- include "shopsphere.selectorLabels" . | nindent 8 }}
     spec:
       terminationGracePeriodSeconds: 30
+      terminationGracePeriodSeconds: 30
+      securityContext:
+        seccompProfile:
+          type: RuntimeDefault
       nodeSelector:
         {{- toYaml .Values.nodeSelector | nindent 8 }}
       automountServiceAccountToken: false
@@ -30,6 +34,14 @@ spec:
         - name: ensure-search-database
           image: postgres:17-alpine
           imagePullPolicy: IfNotPresent
+          securityContext:
+            runAsNonRoot: true
+            runAsUser: 70
+            runAsGroup: 70
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop:
+                - ALL
           command:
             - sh
             - -ec
@@ -63,6 +75,15 @@ spec:
         - name: search-service
           image: "{{ .Values.search.image.repository }}:{{ .Values.search.image.tag }}"
           imagePullPolicy: {{ .Values.search.image.pullPolicy }}
+          securityContext:
+            runAsNonRoot: true
+            runAsUser: 10001
+            runAsGroup: 10001
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop:
+                - ALL
           ports:
             - name: http
               containerPort: 8080
@@ -117,6 +138,13 @@ spec:
             periodSeconds: {{ .Values.search.probes.liveness.periodSeconds }}
             timeoutSeconds: {{ .Values.search.probes.liveness.timeoutSeconds }}
             failureThreshold: {{ .Values.search.probes.liveness.failureThreshold }}
+          volumeMounts:
+            - name: tmp
+              mountPath: /tmp
+      volumes:
+        - name: tmp
+          emptyDir:
+            sizeLimit: 64Mi
 ---
 apiVersion: v1
 kind: Service
