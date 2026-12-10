@@ -1,0 +1,87 @@
+{{- if .Values.product.enabled }}
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: product-service
+  labels:
+    app: product-service
+    {{- include "shopsphere.labels" . | nindent 4 }}
+spec:
+  replicas: {{ .Values.product.replicas }}
+  selector:
+    matchLabels:
+      app: product-service
+  template:
+    metadata:
+      labels:
+        app: product-service
+        {{- include "shopsphere.selectorLabels" . | nindent 8 }}
+    spec:
+      nodeSelector:
+        {{- toYaml .Values.nodeSelector | nindent 8 }}
+      containers:
+        - name: product-service
+          image: "{{ .Values.product.image.repository }}:{{ .Values.product.image.tag }}"
+          imagePullPolicy: {{ .Values.product.image.pullPolicy }}
+          ports:
+            - name: http
+              containerPort: 8080
+              protocol: TCP
+          env:
+            - name: DB_URL
+              value: {{ .Values.product.database.url | quote }}
+            - name: DB_USERNAME
+              valueFrom:
+                secretKeyRef:
+                  name: {{ .Values.product.database.secretName }}
+                  key: {{ .Values.product.database.usernameKey }}
+            - name: DB_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: {{ .Values.product.database.secretName }}
+                  key: {{ .Values.product.database.passwordKey }}
+            - name: SHOPSPHERE_MESSAGING_ENABLED
+              value: {{ .Values.product.messaging.enabled | toString | quote }}
+            - name: MANAGEMENT_HEALTH_RABBIT_ENABLED
+              value: "false"
+            - name: SPRING_RABBITMQ_DYNAMIC
+              value: "false"
+          resources:
+            {{- toYaml .Values.product.resources | nindent 12 }}
+          startupProbe:
+            httpGet:
+              path: /actuator/health
+              port: http
+            periodSeconds: {{ .Values.product.probes.startup.periodSeconds }}
+            timeoutSeconds: {{ .Values.product.probes.startup.timeoutSeconds }}
+            failureThreshold: {{ .Values.product.probes.startup.failureThreshold }}
+          readinessProbe:
+            httpGet:
+              path: /actuator/health
+              port: http
+            periodSeconds: {{ .Values.product.probes.readiness.periodSeconds }}
+            failureThreshold: {{ .Values.product.probes.readiness.failureThreshold }}
+          livenessProbe:
+            httpGet:
+              path: /actuator/health
+              port: http
+            periodSeconds: {{ .Values.product.probes.liveness.periodSeconds }}
+            failureThreshold: {{ .Values.product.probes.liveness.failureThreshold }}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: product-service
+  labels:
+    app: product-service
+    {{- include "shopsphere.labels" . | nindent 4 }}
+spec:
+  type: ClusterIP
+  selector:
+    app: product-service
+  ports:
+    - name: http
+      port: {{ .Values.product.service.port }}
+      targetPort: http
+      protocol: TCP
+{{- end }}
