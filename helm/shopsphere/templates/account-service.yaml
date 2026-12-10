@@ -64,6 +64,7 @@ spec:
               path: /actuator/health/readiness
               port: http
             periodSeconds: {{ .Values.account.probes.readiness.periodSeconds }}
+            timeoutSeconds: {{ .Values.account.probes.readiness.timeoutSeconds }}
             failureThreshold: {{ .Values.account.probes.readiness.failureThreshold }}
           livenessProbe:
             httpGet:
