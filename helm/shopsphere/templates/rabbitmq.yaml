@@ -47,12 +47,25 @@ spec:
         {{- include "shopsphere.selectorLabels" . | nindent 8 }}
     spec:
       terminationGracePeriodSeconds: 120
+      automountServiceAccountToken: false
+      securityContext:
+        fsGroup: 999
+        seccompProfile:
+          type: RuntimeDefault
       nodeSelector:
         {{- toYaml .Values.nodeSelector | nindent 8 }}
       containers:
         - name: rabbitmq
           image: "{{ .Values.rabbitmq.image.repository }}:{{ .Values.rabbitmq.image.tag }}"
           imagePullPolicy: {{ .Values.rabbitmq.image.pullPolicy }}
+          securityContext:
+            runAsNonRoot: true
+            runAsUser: 999
+            runAsGroup: 999
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop:
+                - ALL
           ports:
             - name: amqp
               containerPort: 5672
