@@ -3,12 +3,13 @@ package com.shopsphere.product.outbox;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.Id;
+import jakarta.persistence.Index;
 import jakarta.persistence.Table;
 import java.time.Instant;
 import java.util.UUID;
 
 @Entity
-@Table(name = "product_event_outbox")
+@Table(name = "product_event_outbox", indexes = @Index(name = "idx_product_event_outbox_pending", columnList = "published_at,next_attempt_at,created_at"))
 public class ProductEventOutbox {
     @Id
     @Column(nullable = false, updatable = false)
@@ -21,9 +22,13 @@ public class ProductEventOutbox {
     private String routingKey;
 
     @Column(nullable = false)
+    @Column(name = "created_at", nullable = false)
     private Instant createdAt;
 
+    @Column(name = "published_at")
     private Instant publishedAt;
+
+    @Column(name = "next_attempt_at")
     private Instant nextAttemptAt;
 
     @Column(nullable = false)
