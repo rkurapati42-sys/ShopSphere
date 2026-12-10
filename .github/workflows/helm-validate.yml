@@ -58,6 +58,8 @@ jobs:
           grep -q "frontend-to-search" /tmp/shopsphere-rendered.yaml
           grep -q "shopsphere-data-allow-app" /tmp/shopsphere-rendered.yaml
           grep -q "whenDeleted: Retain" /tmp/shopsphere-rendered.yaml
+          grep -q "name: search-service-pdb" /tmp/shopsphere-rendered.yaml
+          grep -q "name: rabbitmq-pdb" /tmp/shopsphere-rendered.yaml
           grep -q "SHOPSPHERE_MESSAGING_ENABLED" /tmp/shopsphere-rendered.yaml
           grep -A1 "SHOPSPHERE_MESSAGING_ENABLED" /tmp/shopsphere-rendered.yaml | grep -q '"true"'
           ! grep -q "MANAGEMENT_HEALTH_RABBIT_ENABLED" /tmp/shopsphere-rendered.yaml
