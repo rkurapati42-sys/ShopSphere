@@ -1,0 +1,7 @@
+apiVersion: v2
+name: shopsphere
+description: Helm chart for the ShopSphere application workloads and application-namespace networking.
+type: application
+version: 0.1.0
+appVersion: "1.0.0"
+kubeVersion: ">=1.27.0-0"
