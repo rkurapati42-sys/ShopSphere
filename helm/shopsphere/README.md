@@ -7,7 +7,7 @@ This chart deploys the ShopSphere application layer into the existing `shopspher
 - Product Service with a transactional outbox publisher
 - RabbitMQ StatefulSet, headless Service, and persistent volume claim template
 - Search Service (HTTP API and RabbitMQ consumer)
-- Search database bootstrap Job
+- Search init container that creates the Search database idempotently before the API starts
 - Default-deny, DNS, ingress, PostgreSQL, RabbitMQ, and service-to-service NetworkPolicies
 - PodDisruptionBudgets where replica counts support them
 
@@ -53,7 +53,7 @@ RabbitMQ currently runs as a **single-node broker** in this Minikube profile. Pe
 
 ## Resource sizing for this Minikube profile
 
-Default requests and limits are intentionally sized to fit the existing `shopsphere-quota` (1.5 CPU / 1500Mi requests and 3 CPU / 3Gi limits), including the Search database bootstrap Job. This is a constrained lab profile, not a production capacity recommendation. Scale only after measuring pod usage and updating ResourceQuota and node capacity together.
+Default requests and limits are intentionally sized to fit the existing `shopsphere-quota` (1.5 CPU / 1500Mi requests and 3 CPU / 3Gi limits), including the Search database init container. This is a constrained lab profile, not a production capacity recommendation. Scale only after measuring pod usage and updating ResourceQuota and node capacity together.
 
 ## Validate locally
 
@@ -90,7 +90,7 @@ helm upgrade --install shopsphere ./helm/shopsphere \
   --dry-run=server
 ```
 
-The Search database hook runs before install/upgrade and creates `shopsphere_search` only if it does not already exist. Confirm that the database Secret is present and PostgreSQL is reachable.
+The Search Deployment's init container waits for PostgreSQL and creates `shopsphere_search` only if it does not already exist. It uses the Search pod's normal, narrowly scoped PostgreSQL network permission. Confirm that the database Secret is present and PostgreSQL is reachable.
 
 After reviewing the dry run and confirming the existing RabbitMQ PVC will be retained, apply the release:
 
