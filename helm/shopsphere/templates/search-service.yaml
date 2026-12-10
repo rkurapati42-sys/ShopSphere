@@ -1,0 +1,170 @@
+{{- if .Values.search.enabled }}
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: search-service
+  labels:
+    app: search-service
+    {{- include "shopsphere.labels" . | nindent 4 }}
+spec:
+  replicas: {{ .Values.search.replicas }}
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxSurge: 0
+      maxUnavailable: 1
+  selector:
+    matchLabels:
+      app: search-service
+  template:
+    metadata:
+      labels:
+        app: search-service
+        {{- include "shopsphere.selectorLabels" . | nindent 8 }}
+    spec:
+      terminationGracePeriodSeconds: 30
+      automountServiceAccountToken: false
+      securityContext:
+        seccompProfile:
+          type: RuntimeDefault
+      nodeSelector:
+        {{- toYaml .Values.nodeSelector | nindent 8 }}
+      initContainers:
+        - name: ensure-search-database
+          image: postgres:17-alpine
+          imagePullPolicy: IfNotPresent
+          securityContext:
+            runAsNonRoot: true
+            runAsUser: 70
+            runAsGroup: 70
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop:
+                - ALL
+          command:
+            - sh
+            - -ec
+            - |
+              attempt=0
+              until pg_isready -h postgres.shopsphere-data.svc.cluster.local -p 5432 -U "$POSTGRES_USER" -d postgres; do
+                attempt=$((attempt + 1))
+                if [ "$attempt" -ge 60 ]; then
+                  echo "PostgreSQL did not become ready within 180 seconds" >&2
+                  exit 1
+                fi
+                sleep 3
+              done
+              exists="$(psql -h postgres.shopsphere-data.svc.cluster.local -U "$POSTGRES_USER" -d postgres -tAc "SELECT 1 FROM pg_database WHERE datname='shopsphere_search'")"
+              if [ "$exists" != "1" ]; then
+                createdb -h postgres.shopsphere-data.svc.cluster.local -U "$POSTGRES_USER" shopsphere_search
+              fi
+          env:
+            - name: POSTGRES_USER
+              valueFrom:
+                secretKeyRef:
+                  name: {{ .Values.search.database.secretName }}
+                  key: {{ .Values.search.database.usernameKey }}
+            - name: PGPASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: {{ .Values.search.database.secretName }}
+                  key: {{ .Values.search.database.passwordKey }}
+          resources:
+            requests:
+              cpu: 50m
+              memory: 64Mi
+            limits:
+              cpu: 100m
+              memory: 128Mi
+      containers:
+        - name: search-service
+          image: "{{ .Values.search.image.repository }}:{{ .Values.search.image.tag }}"
+          imagePullPolicy: {{ .Values.search.image.pullPolicy }}
+          securityContext:
+            runAsNonRoot: true
+            runAsUser: 10001
+            runAsGroup: 10001
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop:
+                - ALL
+          ports:
+            - name: http
+              containerPort: 8080
+              protocol: TCP
+          env:
+            - name: DB_URL
+              value: {{ .Values.search.database.url | quote }}
+            - name: DB_USERNAME
+              valueFrom:
+                secretKeyRef:
+                  name: {{ .Values.search.database.secretName }}
+                  key: {{ .Values.search.database.usernameKey }}
+            - name: DB_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: {{ .Values.search.database.secretName }}
+                  key: {{ .Values.search.database.passwordKey }}
+            - name: RABBITMQ_HOST
+              value: {{ .Values.search.rabbitmq.host | quote }}
+            - name: RABBITMQ_PORT
+              value: {{ .Values.search.rabbitmq.port | quote }}
+            - name: RABBITMQ_USERNAME
+              valueFrom:
+                secretKeyRef:
+                  name: {{ .Values.search.rabbitmq.secretName }}
+                  key: {{ .Values.search.rabbitmq.usernameKey }}
+            - name: RABBITMQ_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: {{ .Values.search.rabbitmq.secretName }}
+                  key: {{ .Values.search.rabbitmq.passwordKey }}
+          resources:
+            {{- toYaml .Values.search.resources | nindent 12 }}
+          startupProbe:
+            httpGet:
+              path: /actuator/health/liveness
+              port: http
+            periodSeconds: {{ .Values.search.probes.startup.periodSeconds }}
+            timeoutSeconds: {{ .Values.search.probes.startup.timeoutSeconds }}
+            failureThreshold: {{ .Values.search.probes.startup.failureThreshold }}
+          readinessProbe:
+            httpGet:
+              path: /actuator/health/readiness
+              port: http
+            periodSeconds: {{ .Values.search.probes.readiness.periodSeconds }}
+            timeoutSeconds: {{ .Values.search.probes.readiness.timeoutSeconds }}
+            failureThreshold: {{ .Values.search.probes.readiness.failureThreshold }}
+          livenessProbe:
+            httpGet:
+              path: /actuator/health/liveness
+              port: http
+            periodSeconds: {{ .Values.search.probes.liveness.periodSeconds }}
+            timeoutSeconds: {{ .Values.search.probes.liveness.timeoutSeconds }}
+            failureThreshold: {{ .Values.search.probes.liveness.failureThreshold }}
+          volumeMounts:
+            - name: tmp
+              mountPath: /tmp
+      volumes:
+        - name: tmp
+          emptyDir:
+            sizeLimit: 64Mi
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: search-service
+  labels:
+    app: search-service
+    {{- include "shopsphere.labels" . | nindent 4 }}
+spec:
+  type: ClusterIP
+  selector:
+    app: search-service
+  ports:
+    - name: http
+      port: {{ .Values.search.service.port }}
+      targetPort: http
+      protocol: TCP
+{{- end }}

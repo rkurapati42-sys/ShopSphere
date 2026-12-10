@@ -1,0 +1,116 @@
+name: Helm and messaging validation
+
+on:
+  pull_request:
+    paths:
+      - "helm/shopsphere/**"
+      - "services/product-service/**"
+      - "services/search-service/**"
+      - "services/account-service/src/main/resources/application.properties"
+      - "scripts/audit-minikube-cleanup.sh"
+      - ".github/workflows/helm-validate.yml"
+  push:
+    branches:
+      - main
+      - "feature/**"
+    paths:
+      - "helm/shopsphere/**"
+      - "services/product-service/**"
+      - "services/search-service/**"
+      - "services/account-service/src/main/resources/application.properties"
+      - "scripts/audit-minikube-cleanup.sh"
+      - ".github/workflows/helm-validate.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  chart-lint-render:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Helm
+        uses: azure/setup-helm@v4
+        with:
+          version: v4.3.3
+
+      - name: Lint chart
+        run: helm lint --strict ./helm/shopsphere
+
+      - name: Render chart
+        run: helm template shopsphere ./helm/shopsphere --namespace shopsphere > /tmp/shopsphere-rendered.yaml
+
+      - name: Verify full event-driven application is rendered
+        run: |
+          grep -q "kind: StatefulSet" /tmp/shopsphere-rendered.yaml
+          grep -q "name: rabbitmq" /tmp/shopsphere-rendered.yaml
+          grep -q "name: search-service" /tmp/shopsphere-rendered.yaml
+          grep -q "name: rabbitmq-secret" /tmp/shopsphere-rendered.yaml
+          grep -q "name: ensure-search-database" /tmp/shopsphere-rendered.yaml
+          ! grep -q "search-db-bootstrap" /tmp/shopsphere-rendered.yaml
+          grep -q "/api/search" /tmp/shopsphere-rendered.yaml
+          grep -q "product-to-rabbitmq" /tmp/shopsphere-rendered.yaml
+          grep -q "search-to-rabbitmq-and-postgres" /tmp/shopsphere-rendered.yaml
+          grep -q "rabbitmq-from-product-and-search" /tmp/shopsphere-rendered.yaml
+          grep -q "frontend-to-account" /tmp/shopsphere-rendered.yaml
+          grep -q "frontend-to-search" /tmp/shopsphere-rendered.yaml
+          grep -q "shopsphere-data-allow-app" /tmp/shopsphere-rendered.yaml
+          grep -q "whenDeleted: Retain" /tmp/shopsphere-rendered.yaml
+          grep -q "name: search-service-pdb" /tmp/shopsphere-rendered.yaml
+          grep -q "name: rabbitmq-pdb" /tmp/shopsphere-rendered.yaml
+          grep -q "SHOPSPHERE_MESSAGING_ENABLED" /tmp/shopsphere-rendered.yaml
+          grep -A1 "SHOPSPHERE_MESSAGING_ENABLED" /tmp/shopsphere-rendered.yaml | grep -q '"true"'
+          ! grep -q "MANAGEMENT_HEALTH_RABBIT_ENABLED" /tmp/shopsphere-rendered.yaml
+
+      - name: Validate optional TLS rendering
+        run: |
+          helm template shopsphere ./helm/shopsphere --namespace shopsphere --set ingress.tls.enabled=true --set ingress.tls.secretName=ci-shopsphere-tls > /tmp/shopsphere-tls.yaml
+          grep -q "secretName: ci-shopsphere-tls" /tmp/shopsphere-tls.yaml
+
+      - name: Validate Product outbox and Search topology source
+        run: |
+          grep -q "outbox.record(ProductEvent.from" services/product-service/src/main/java/com/shopsphere/product/controller/ProductController.java
+          grep -q "publisher-confirm-type=correlated" services/product-service/src/main/resources/application.properties
+          grep -q "publisher-returns=true" services/product-service/src/main/resources/application.properties
+          grep -q "@Scheduled" services/product-service/src/main/java/com/shopsphere/product/outbox/ProductOutboxPublisher.java
+          grep -q "search.product.events.dlq" services/search-service/src/main/java/com/shopsphere/search/messaging/RabbitTopology.java
+
+      - name: Validate cleanup audit remains read-only
+        run: |
+          bash -n scripts/audit-minikube-cleanup.sh
+          ! grep -q "kubectl scale" scripts/audit-minikube-cleanup.sh
+          ! grep -q "kubectl delete" scripts/audit-minikube-cleanup.sh
+
+  application-build:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        service:
+          - account
+          - product
+          - search
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Java 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+          cache: maven
+          cache-dependency-path: services/${{ matrix.service }}-service/pom.xml
+
+      - name: Compile and package application
+        working-directory: services/${{ matrix.service }}-service
+        run: |
+          chmod +x mvnw
+          for attempt in 1 2 3; do
+            ./mvnw -B -ntp -Dmaven.wagon.http.retryHandler.count=5 -DskipTests package && exit 0
+            echo "Maven build attempt $attempt failed; waiting before retry."
+            sleep $((attempt * 20))
+          done
+          exit 1

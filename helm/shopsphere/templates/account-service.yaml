@@ -1,0 +1,114 @@
+{{- if .Values.account.enabled }}
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: account-service
+  labels:
+    app: account-service
+    {{- include "shopsphere.labels" . | nindent 4 }}
+spec:
+  replicas: {{ .Values.account.replicas }}
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxSurge: 0
+      maxUnavailable: 1
+  selector:
+    matchLabels:
+      app: account-service
+  template:
+    metadata:
+      labels:
+        app: account-service
+        {{- include "shopsphere.selectorLabels" . | nindent 8 }}
+    spec:
+      terminationGracePeriodSeconds: 30
+      automountServiceAccountToken: false
+      securityContext:
+        seccompProfile:
+          type: RuntimeDefault
+      nodeSelector:
+        {{- toYaml .Values.nodeSelector | nindent 8 }}
+      containers:
+        - name: account-service
+          image: "{{ .Values.account.image.repository }}:{{ .Values.account.image.tag }}"
+          imagePullPolicy: {{ .Values.account.image.pullPolicy }}
+          securityContext:
+            runAsNonRoot: true
+            runAsUser: 65532
+            runAsGroup: 65532
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop:
+                - ALL
+          ports:
+            - name: http
+              containerPort: 8080
+              protocol: TCP
+          env:
+            - name: DB_URL
+              value: {{ .Values.account.database.url | quote }}
+            - name: DB_USERNAME
+              valueFrom:
+                secretKeyRef:
+                  name: {{ .Values.account.database.secretName }}
+                  key: {{ .Values.account.database.usernameKey }}
+            - name: DB_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: {{ .Values.account.database.secretName }}
+                  key: {{ .Values.account.database.passwordKey }}
+            - name: JWT_SECRET
+              valueFrom:
+                secretKeyRef:
+                  name: {{ .Values.account.jwt.secretName }}
+                  key: {{ .Values.account.jwt.secretKey }}
+          resources:
+            {{- toYaml .Values.account.resources | nindent 12 }}
+          startupProbe:
+            httpGet:
+              path: /actuator/health/liveness
+              port: http
+            periodSeconds: {{ .Values.account.probes.startup.periodSeconds }}
+            timeoutSeconds: {{ .Values.account.probes.startup.timeoutSeconds }}
+            failureThreshold: {{ .Values.account.probes.startup.failureThreshold }}
+          readinessProbe:
+            httpGet:
+              path: /actuator/health/readiness
+              port: http
+            periodSeconds: {{ .Values.account.probes.readiness.periodSeconds }}
+            timeoutSeconds: {{ .Values.account.probes.readiness.timeoutSeconds }}
+            failureThreshold: {{ .Values.account.probes.readiness.failureThreshold }}
+          livenessProbe:
+            httpGet:
+              path: /actuator/health/liveness
+              port: http
+            periodSeconds: {{ .Values.account.probes.liveness.periodSeconds }}
+            timeoutSeconds: {{ .Values.account.probes.liveness.timeoutSeconds }}
+            failureThreshold: {{ .Values.account.probes.liveness.failureThreshold }}
+          volumeMounts:
+            - name: tmp
+              mountPath: /tmp
+      volumes:
+        - name: tmp
+          emptyDir:
+            sizeLimit: 64Mi
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: account-service
+  labels:
+    app: account-service
+    {{- include "shopsphere.labels" . | nindent 4 }}
+spec:
+  type: ClusterIP
+  selector:
+    app: account-service
+  ports:
+    - name: http
+      port: {{ .Values.account.service.port }}
+      targetPort: http
+      protocol: TCP
+{{- end }}

@@ -1,0 +1,256 @@
+nameOverride: ""
+fullnameOverride: ""
+
+nodeSelector:
+  node-role.shopsphere.io: application
+
+account:
+  enabled: true
+  replicas: 1
+  image:
+    repository: shopsphere/account-service
+    tag: helm-v1
+    pullPolicy: IfNotPresent
+  service:
+    port: 8080
+  database:
+    url: jdbc:postgresql://postgres.shopsphere-data.svc.cluster.local:5432/shopsphere_accounts
+    secretName: account-service-secret
+    usernameKey: DB_USERNAME
+    passwordKey: DB_PASSWORD
+  jwt:
+    secretName: account-service-secret
+    secretKey: JWT_SECRET
+  resources:
+    requests:
+      cpu: 300m
+      memory: 384Mi
+    limits:
+      cpu: 750m
+      memory: 768Mi
+  probes:
+    startup:
+      periodSeconds: 5
+      timeoutSeconds: 3
+      failureThreshold: 72
+    readiness:
+      periodSeconds: 5
+      timeoutSeconds: 3
+      failureThreshold: 3
+    liveness:
+      periodSeconds: 10
+      timeoutSeconds: 3
+      failureThreshold: 3
+  pdb:
+    enabled: true
+    minAvailable: 1
+
+product:
+  enabled: true
+  replicas: 1
+  image:
+    repository: shopsphere/product-service
+    tag: outbox-v1
+    pullPolicy: IfNotPresent
+  service:
+    port: 8080
+  database:
+    url: jdbc:postgresql://postgres.shopsphere-data.svc.cluster.local:5432/shopsphere_products
+    secretName: product-service-secret
+    usernameKey: DB_USERNAME
+    passwordKey: DB_PASSWORD
+  messaging:
+    enabled: true
+    host: rabbitmq
+    port: 5672
+    secretName: rabbitmq-secret
+    usernameKey: RABBITMQ_DEFAULT_USER
+    passwordKey: RABBITMQ_DEFAULT_PASS
+  resources:
+    requests:
+      cpu: 300m
+      memory: 384Mi
+    limits:
+      cpu: 750m
+      memory: 768Mi
+  probes:
+    startup:
+      periodSeconds: 5
+      timeoutSeconds: 3
+      failureThreshold: 72
+    readiness:
+      periodSeconds: 5
+      timeoutSeconds: 3
+      failureThreshold: 3
+    liveness:
+      periodSeconds: 10
+      timeoutSeconds: 3
+      failureThreshold: 3
+  pdb:
+    enabled: true
+    minAvailable: 1
+
+rabbitmq:
+  enabled: true
+  image:
+    repository: rabbitmq
+    tag: 4-management-alpine
+    pullPolicy: IfNotPresent
+  service:
+    amqpPort: 5672
+    managementPort: 15672
+  auth:
+    secretName: rabbitmq-secret
+    usernameKey: RABBITMQ_DEFAULT_USER
+    passwordKey: RABBITMQ_DEFAULT_PASS
+  persistence:
+    storageClassName: standard
+    size: 2Gi
+  resources:
+    requests:
+      cpu: 250m
+      memory: 320Mi
+    limits:
+      cpu: 500m
+      memory: 640Mi
+  pdb:
+    enabled: true
+    minAvailable: 1
+  probes:
+    startup:
+      periodSeconds: 10
+      timeoutSeconds: 15
+      failureThreshold: 60
+    readiness:
+      periodSeconds: 10
+      timeoutSeconds: 15
+      failureThreshold: 3
+    liveness:
+      periodSeconds: 20
+      timeoutSeconds: 5
+      failureThreshold: 3
+
+search:
+  enabled: true
+  replicas: 1
+  image:
+    repository: shopsphere/search-service
+    tag: messaging-v1
+    pullPolicy: IfNotPresent
+  service:
+    port: 8080
+  database:
+    url: jdbc:postgresql://postgres.shopsphere-data.svc.cluster.local:5432/shopsphere_search
+    secretName: shopsphere-postgres-secret
+    usernameKey: POSTGRES_USER
+    passwordKey: POSTGRES_PASSWORD
+  rabbitmq:
+    host: rabbitmq
+    port: 5672
+    secretName: rabbitmq-secret
+    usernameKey: RABBITMQ_DEFAULT_USER
+    passwordKey: RABBITMQ_DEFAULT_PASS
+  resources:
+    requests:
+      cpu: 150m
+      memory: 192Mi
+    limits:
+      cpu: 300m
+      memory: 384Mi
+  probes:
+    startup:
+      periodSeconds: 5
+      timeoutSeconds: 3
+      failureThreshold: 72
+    readiness:
+      periodSeconds: 5
+      timeoutSeconds: 3
+      failureThreshold: 3
+    liveness:
+      periodSeconds: 10
+      timeoutSeconds: 3
+      failureThreshold: 3
+  pdb:
+    enabled: true
+    minAvailable: 1
+
+frontend:
+  enabled: true
+  replicas: 2
+  image:
+    repository: shopsphere/frontend
+    tag: v1
+    pullPolicy: IfNotPresent
+  service:
+    port: 80
+    targetPort: 8080
+  nginxResolver: "10.96.0.10"
+  resources:
+    requests:
+      cpu: 50m
+      memory: 64Mi
+    limits:
+      cpu: 200m
+      memory: 128Mi
+  pdb:
+    enabled: true
+    minAvailable: 1
+
+ingress:
+  enabled: true
+  className: nginx
+  host: shopsphere.local
+  tls:
+    enabled: false
+    secretName: shopsphere-tls
+  annotations:
+    nginx.ingress.kubernetes.io/limit-connections: "20"
+    nginx.ingress.kubernetes.io/limit-rps: "10"
+    nginx.ingress.kubernetes.io/proxy-body-size: "10m"
+    nginx.ingress.kubernetes.io/proxy-connect-timeout: "5"
+    nginx.ingress.kubernetes.io/proxy-read-timeout: "60"
+    nginx.ingress.kubernetes.io/proxy-send-timeout: "60"
+  paths:
+    - path: /api/auth
+      pathType: Prefix
+      service: account-service
+      port: 8080
+    - path: /api/users
+      pathType: Prefix
+      service: account-service
+      port: 8080
+    - path: /api/products
+      pathType: Prefix
+      service: product-service
+      port: 8080
+    - path: /api/search
+      pathType: Prefix
+      service: search-service
+      port: 8080
+    - path: /
+      pathType: Prefix
+      service: frontend
+      port: 80
+
+networkPolicies:
+  enabled: true
+  ingressNamespace: ingress-nginx
+  ingressControllerLabels:
+    app.kubernetes.io/component: controller
+    app.kubernetes.io/name: ingress-nginx
+  databaseNamespace: shopsphere-data
+  databasePodLabels:
+    app: postgres
+
+# Optional process-level scaffolds. Disabled until their images and APIs are validated.
+scaffolds:
+  enabled: false
+  services:
+    - name: cart
+      image: shopsphere/cart-service:local
+    - name: order
+      image: shopsphere/order-service:local
+    - name: billing
+      image: shopsphere/billing-service:local
+    - name: file
+      image: shopsphere/file-service:local

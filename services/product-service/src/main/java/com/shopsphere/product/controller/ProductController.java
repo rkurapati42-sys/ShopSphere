@@ -5,7 +5,7 @@ import com.shopsphere.product.entity.Product;
 import com.shopsphere.product.events.ProductEvent;
 import com.shopsphere.product.repository.ProductRepository;
 import jakarta.validation.Valid;
-import org.springframework.context.ApplicationEventPublisher;
+import com.shopsphere.product.outbox.ProductEventOutboxService;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.transaction.annotation.Transactional;
@@ -17,11 +17,11 @@ import java.util.Map;
 @RequestMapping("/api/products")
 public class ProductController {
     private final ProductRepository repository;
-    private final ApplicationEventPublisher events;
+    private final ProductEventOutboxService outbox;
 
-    public ProductController(ProductRepository repository, ApplicationEventPublisher events) {
+    public ProductController(ProductRepository repository, ProductEventOutboxService outbox) {
         this.repository = repository;
-        this.events = events;
+        this.outbox = outbox;
     }
 
     @PostMapping
@@ -30,7 +30,7 @@ public class ProductController {
         Product product = new Product();
         apply(product, request);
         Product saved = repository.save(product);
-        events.publishEvent(ProductEvent.from("CREATED", saved));
+        outbox.record(ProductEvent.from("CREATED", saved));
         return ResponseEntity.status(HttpStatus.CREATED).body(saved);
     }
 
@@ -59,7 +59,7 @@ public class ProductController {
         return repository.findById(id).<ResponseEntity<?>>map(product -> {
             apply(product, request);
             Product saved = repository.save(product);
-            events.publishEvent(ProductEvent.from("UPDATED", saved));
+            outbox.record(ProductEvent.from("UPDATED", saved));
             return ResponseEntity.ok(saved);
         }).orElseGet(() -> ResponseEntity.status(HttpStatus.NOT_FOUND).body(Map.of("error", "Product not found")));
     }
@@ -70,7 +70,7 @@ public class ProductController {
         return repository.findById(id).<ResponseEntity<?>>map(product -> {
             product.setActive(false);
             Product saved = repository.save(product);
-            events.publishEvent(ProductEvent.from("DELETED", saved));
+            outbox.record(ProductEvent.from("DELETED", saved));
             return ResponseEntity.noContent().build();
         }).orElseGet(() -> ResponseEntity.status(HttpStatus.NOT_FOUND).body(Map.of("error", "Product not found")));
     }
