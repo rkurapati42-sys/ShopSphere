@@ -54,8 +54,25 @@ jobs:
           grep -q "product-to-rabbitmq" /tmp/shopsphere-rendered.yaml
           grep -q "search-to-rabbitmq-and-postgres" /tmp/shopsphere-rendered.yaml
           grep -q "rabbitmq-from-product-and-search" /tmp/shopsphere-rendered.yaml
+          grep -q "frontend-to-account" /tmp/shopsphere-rendered.yaml
+          grep -q "frontend-to-search" /tmp/shopsphere-rendered.yaml
+          grep -q "shopsphere-data-allow-app" /tmp/shopsphere-rendered.yaml
+          grep -q "whenDeleted: Retain" /tmp/shopsphere-rendered.yaml
           grep -q "SHOPSPHERE_MESSAGING_ENABLED" /tmp/shopsphere-rendered.yaml
           ! grep -q "MANAGEMENT_HEALTH_RABBIT_ENABLED" /tmp/shopsphere-rendered.yaml
+
+      - name: Validate optional TLS rendering
+        run: |
+          helm template shopsphere ./helm/shopsphere --namespace shopsphere --set ingress.tls.enabled=true --set ingress.tls.secretName=ci-shopsphere-tls > /tmp/shopsphere-tls.yaml
+          grep -q "secretName: ci-shopsphere-tls" /tmp/shopsphere-tls.yaml
+
+      - name: Validate Product outbox and Search topology source
+        run: |
+          grep -q "outbox.record(ProductEvent.from" services/product-service/src/main/java/com/shopsphere/product/controller/ProductController.java
+          grep -q "publisher-confirm-type=correlated" services/product-service/src/main/resources/application.properties
+          grep -q "publisher-returns=true" services/product-service/src/main/resources/application.properties
+          grep -q "@Scheduled" services/product-service/src/main/java/com/shopsphere/product/outbox/ProductOutboxPublisher.java
+          grep -q "search.product.events.dlq" services/search-service/src/main/java/com/shopsphere/search/messaging/RabbitTopology.java
 
       - name: Validate cleanup audit remains read-only
         run: |
