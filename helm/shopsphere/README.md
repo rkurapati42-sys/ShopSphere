@@ -23,7 +23,7 @@ This is an at-least-once delivery design: a process can crash after RabbitMQ con
 
 ## Required existing dependencies and Secrets
 
-PostgreSQL remains an independently managed dependency in `shopsphere-data`; this chart does not take ownership of its Deployment, Service, Secret, PVC, PV, or database files. The PostgreSQL Service must be available at `postgres.shopsphere-data.svc.cluster.local:5432`.
+PostgreSQL remains an independently managed dependency in `shopsphere-data`; this chart does not take ownership of its Deployment, Service, Secret, PVC, PV, or database files. The PostgreSQL Service must be available at `postgres.shopsphere-data.svc.cluster.local:5432`. The chart does adopt the existing `shopsphere-data-allow-app` NetworkPolicy and narrows PostgreSQL ingress to Account, Product, and Search pods only.
 
 These Secrets must exist in the `shopsphere` namespace before installation:
 
@@ -111,7 +111,7 @@ helm upgrade --install shopsphere ./helm/shopsphere \
   --dry-run=server
 ```
 
-The Search Deployment's init container waits for PostgreSQL and creates `shopsphere_search` only if it does not already exist. It uses the Search pod's normal, narrowly scoped PostgreSQL network permission. Confirm that the database Secret is present and PostgreSQL is reachable.
+The Search Deployment's init container waits for PostgreSQL and creates `shopsphere_search` only if it does not already exist. It uses the Search pod's normal, narrowly scoped PostgreSQL network permission. The supplied database user must have permission to create a database on first install; if `shopsphere_search` already exists, no database is created. Confirm that the database Secret is present and PostgreSQL is reachable.
 
 After reviewing the dry run and confirming the existing RabbitMQ PVC will be retained, apply the release:
 
