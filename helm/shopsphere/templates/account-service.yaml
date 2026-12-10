@@ -8,6 +8,11 @@ metadata:
     {{- include "shopsphere.labels" . | nindent 4 }}
 spec:
   replicas: {{ .Values.account.replicas }}
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxSurge: 0
+      maxUnavailable: 1
   selector:
     matchLabels:
       app: account-service
@@ -49,20 +54,20 @@ spec:
             {{- toYaml .Values.account.resources | nindent 12 }}
           startupProbe:
             httpGet:
-              path: /actuator/health
+              path: /actuator/health/liveness
               port: http
             periodSeconds: {{ .Values.account.probes.startup.periodSeconds }}
             timeoutSeconds: {{ .Values.account.probes.startup.timeoutSeconds }}
             failureThreshold: {{ .Values.account.probes.startup.failureThreshold }}
           readinessProbe:
             httpGet:
-              path: /actuator/health
+              path: /actuator/health/readiness
               port: http
             periodSeconds: {{ .Values.account.probes.readiness.periodSeconds }}
             failureThreshold: {{ .Values.account.probes.readiness.failureThreshold }}
           livenessProbe:
             httpGet:
-              path: /actuator/health
+              path: /actuator/health/liveness
               port: http
             periodSeconds: {{ .Values.account.probes.liveness.periodSeconds }}
             failureThreshold: {{ .Values.account.probes.liveness.failureThreshold }}
