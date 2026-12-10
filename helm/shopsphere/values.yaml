@@ -60,7 +60,7 @@ product:
     usernameKey: DB_USERNAME
     passwordKey: DB_PASSWORD
   messaging:
-    enabled: true
+    enabled: false
     host: rabbitmq
     port: 5672
     secretName: rabbitmq-secret
@@ -91,7 +91,7 @@ product:
     minAvailable: 1
 
 rabbitmq:
-  enabled: true
+  enabled: false
   image:
     repository: rabbitmq
     tag: 4-management-alpine
@@ -131,7 +131,7 @@ rabbitmq:
       failureThreshold: 3
 
 search:
-  enabled: true
+  enabled: false
   replicas: 1
   image:
     repository: shopsphere/search-service
@@ -222,10 +222,6 @@ ingress:
     - path: /api/products
       pathType: Prefix
       service: product-service
-      port: 8080
-    - path: /api/search
-      pathType: Prefix
-      service: search-service
       port: 8080
     - path: /
       pathType: Prefix

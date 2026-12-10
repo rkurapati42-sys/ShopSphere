@@ -42,27 +42,32 @@ jobs:
       - name: Render chart
         run: helm template shopsphere ./helm/shopsphere --namespace shopsphere > /tmp/shopsphere-rendered.yaml
 
-      - name: Verify full event-driven application is rendered
+      - name: Verify reduced default deployment profile
         run: |
-          grep -q "kind: StatefulSet" /tmp/shopsphere-rendered.yaml
-          grep -q "name: rabbitmq" /tmp/shopsphere-rendered.yaml
-          grep -q "name: search-service" /tmp/shopsphere-rendered.yaml
-          grep -q "name: rabbitmq-secret" /tmp/shopsphere-rendered.yaml
-          grep -q "name: ensure-search-database" /tmp/shopsphere-rendered.yaml
-          ! grep -q "search-db-bootstrap" /tmp/shopsphere-rendered.yaml
-          grep -q "/api/search" /tmp/shopsphere-rendered.yaml
-          grep -q "product-to-rabbitmq" /tmp/shopsphere-rendered.yaml
-          grep -q "search-to-rabbitmq-and-postgres" /tmp/shopsphere-rendered.yaml
-          grep -q "rabbitmq-from-product-and-search" /tmp/shopsphere-rendered.yaml
-          grep -q "frontend-to-account" /tmp/shopsphere-rendered.yaml
-          grep -q "frontend-to-search" /tmp/shopsphere-rendered.yaml
-          grep -q "shopsphere-data-allow-app" /tmp/shopsphere-rendered.yaml
-          grep -q "whenDeleted: Retain" /tmp/shopsphere-rendered.yaml
-          grep -q "name: search-service-pdb" /tmp/shopsphere-rendered.yaml
-          grep -q "name: rabbitmq-pdb" /tmp/shopsphere-rendered.yaml
+          grep -q "name: account-service" /tmp/shopsphere-rendered.yaml
+          grep -q "name: product-service" /tmp/shopsphere-rendered.yaml
+          grep -q "name: frontend" /tmp/shopsphere-rendered.yaml
+          grep -q "name: shopsphere-data-allow-app" /tmp/shopsphere-rendered.yaml
+          grep -q "name: frontend-to-account" /tmp/shopsphere-rendered.yaml
+          grep -q "name: product-to-postgres" /tmp/shopsphere-rendered.yaml
+          ! grep -q "kind: StatefulSet" /tmp/shopsphere-rendered.yaml
+          ! grep -q "name: rabbitmq" /tmp/shopsphere-rendered.yaml
+          ! grep -q "name: search-service" /tmp/shopsphere-rendered.yaml
+          ! grep -q "rabbitmq-secret" /tmp/shopsphere-rendered.yaml
+          ! grep -q "shopsphere_search" /tmp/shopsphere-rendered.yaml
+          ! grep -q "/api/search" /tmp/shopsphere-rendered.yaml
+          ! grep -q "product-to-rabbitmq" /tmp/shopsphere-rendered.yaml
+          ! grep -q "search-to-rabbitmq-and-postgres" /tmp/shopsphere-rendered.yaml
+          ! grep -q "rabbitmq-from-product-and-search" /tmp/shopsphere-rendered.yaml
+          ! grep -q "frontend-to-search" /tmp/shopsphere-rendered.yaml
+          ! grep -q "search-service-pdb" /tmp/shopsphere-rendered.yaml
+          ! grep -q "rabbitmq-pdb" /tmp/shopsphere-rendered.yaml
           grep -q "SHOPSPHERE_MESSAGING_ENABLED" /tmp/shopsphere-rendered.yaml
-          grep -A1 "SHOPSPHERE_MESSAGING_ENABLED" /tmp/shopsphere-rendered.yaml | grep -q '"true"'
-          ! grep -q "MANAGEMENT_HEALTH_RABBIT_ENABLED" /tmp/shopsphere-rendered.yaml
+          grep -A1 "SHOPSPHERE_MESSAGING_ENABLED" /tmp/shopsphere-rendered.yaml | grep -q '"false"'
+          grep -q "MANAGEMENT_HEALTH_RABBIT_ENABLED" /tmp/shopsphere-rendered.yaml
+          grep -A1 "MANAGEMENT_HEALTH_RABBIT_ENABLED" /tmp/shopsphere-rendered.yaml | grep -q '"false"'
+          ! grep -q "RABBITMQ_USERNAME" /tmp/shopsphere-rendered.yaml
+          ! grep -q "RABBITMQ_PASSWORD" /tmp/shopsphere-rendered.yaml
 
       - name: Validate optional TLS rendering
         run: |

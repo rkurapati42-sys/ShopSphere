@@ -61,6 +61,9 @@ spec:
                   key: {{ .Values.product.database.passwordKey }}
             - name: SHOPSPHERE_MESSAGING_ENABLED
               value: {{ .Values.product.messaging.enabled | toString | quote }}
+            - name: MANAGEMENT_HEALTH_RABBIT_ENABLED
+              value: {{ .Values.product.messaging.enabled | toString | quote }}
+            {{- if .Values.product.messaging.enabled }}
             - name: RABBITMQ_HOST
               value: {{ .Values.product.messaging.host | quote }}
             - name: RABBITMQ_PORT
@@ -75,6 +78,7 @@ spec:
                 secretKeyRef:
                   name: {{ .Values.product.messaging.secretName }}
                   key: {{ .Values.product.messaging.passwordKey }}
+            {{- end }}
           resources:
             {{- toYaml .Values.product.resources | nindent 12 }}
           startupProbe:
