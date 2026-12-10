@@ -64,20 +64,20 @@ spec:
             - name: MANAGEMENT_HEALTH_RABBIT_ENABLED
               value: {{ .Values.product.messaging.enabled | toString | quote }}
             {{- if .Values.product.messaging.enabled }}
-                        - name: RABBITMQ_HOST
-                          value: {{ .Values.product.messaging.host | quote }}
-                        - name: RABBITMQ_PORT
-                          value: {{ .Values.product.messaging.port | quote }}
-                        - name: RABBITMQ_USERNAME
-                          valueFrom:
-                            secretKeyRef:
-                              name: {{ .Values.product.messaging.secretName }}
-                              key: {{ .Values.product.messaging.usernameKey }}
-                        - name: RABBITMQ_PASSWORD
-                          valueFrom:
-                            secretKeyRef:
-                              name: {{ .Values.product.messaging.secretName }}
-                              key: {{ .Values.product.messaging.passwordKey }}
+            - name: RABBITMQ_HOST
+              value: {{ .Values.product.messaging.host | quote }}
+            - name: RABBITMQ_PORT
+              value: {{ .Values.product.messaging.port | quote }}
+            - name: RABBITMQ_USERNAME
+              valueFrom:
+                secretKeyRef:
+                  name: {{ .Values.product.messaging.secretName }}
+                  key: {{ .Values.product.messaging.usernameKey }}
+            - name: RABBITMQ_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: {{ .Values.product.messaging.secretName }}
+                  key: {{ .Values.product.messaging.passwordKey }}
             {{- end }}
           resources:
             {{- toYaml .Values.product.resources | nindent 12 }}
