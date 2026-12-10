@@ -1,9 +1,13 @@
-name: Helm validation
+name: Helm and messaging validation
 
 on:
   pull_request:
     paths:
       - "helm/shopsphere/**"
+      - "services/product-service/**"
+      - "services/search-service/**"
+      - "services/account-service/src/main/resources/application.properties"
+      - "scripts/audit-minikube-cleanup.sh"
       - ".github/workflows/helm-validate.yml"
   push:
     branches:
@@ -11,13 +15,17 @@ on:
       - "feature/**"
     paths:
       - "helm/shopsphere/**"
+      - "services/product-service/**"
+      - "services/search-service/**"
+      - "services/account-service/src/main/resources/application.properties"
+      - "scripts/audit-minikube-cleanup.sh"
       - ".github/workflows/helm-validate.yml"
 
 permissions:
   contents: read
 
 jobs:
-  lint-and-render:
+  chart-lint-render:
     runs-on: ubuntu-latest
     steps:
       - name: Check out repository
@@ -29,13 +37,58 @@ jobs:
           version: v4.3.3
 
       - name: Lint chart
-        run: helm lint ./helm/shopsphere
+        run: helm lint --strict ./helm/shopsphere
 
       - name: Render chart
         run: helm template shopsphere ./helm/shopsphere --namespace shopsphere > /tmp/shopsphere-rendered.yaml
 
-      - name: Verify paused integrations are absent
+      - name: Verify full event-driven application is rendered
         run: |
-          ! grep -q "rabbitmq-secret" /tmp/shopsphere-rendered.yaml
-          ! grep -q "search-service" /tmp/shopsphere-rendered.yaml
-          grep -q "product-to-postgres" /tmp/shopsphere-rendered.yaml
+          grep -q "kind: StatefulSet" /tmp/shopsphere-rendered.yaml
+          grep -q "name: rabbitmq" /tmp/shopsphere-rendered.yaml
+          grep -q "name: search-service" /tmp/shopsphere-rendered.yaml
+          grep -q "name: rabbitmq-secret" /tmp/shopsphere-rendered.yaml
+          grep -q "name: shopsphere-search-database-bootstrap" /tmp/shopsphere-rendered.yaml
+          grep -q "/api/search" /tmp/shopsphere-rendered.yaml
+          grep -q "product-to-rabbitmq" /tmp/shopsphere-rendered.yaml
+          grep -q "search-to-rabbitmq-and-postgres" /tmp/shopsphere-rendered.yaml
+          grep -q "rabbitmq-from-product-and-search" /tmp/shopsphere-rendered.yaml
+          grep -q "SHOPSPHERE_MESSAGING_ENABLED" /tmp/shopsphere-rendered.yaml
+          ! grep -q "MANAGEMENT_HEALTH_RABBIT_ENABLED" /tmp/shopsphere-rendered.yaml
+
+      - name: Validate cleanup audit remains read-only
+        run: |
+          bash -n scripts/audit-minikube-cleanup.sh
+          ! grep -q "kubectl scale" scripts/audit-minikube-cleanup.sh
+          ! grep -q "kubectl delete" scripts/audit-minikube-cleanup.sh
+
+  application-build:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        service:
+          - product
+          - search
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Java 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+          cache: maven
+          cache-dependency-path: services/${{ matrix.service }}-service/pom.xml
+
+      - name: Compile and package application
+        working-directory: services/${{ matrix.service }}-service
+        run: |
+          chmod +x mvnw
+          for attempt in 1 2 3; do
+            ./mvnw -B -ntp -Dmaven.wagon.http.retryHandler.count=5 -DskipTests package && exit 0
+            echo "Maven build attempt $attempt failed; waiting before retry."
+            sleep $((attempt * 20))
+          done
+          exit 1
