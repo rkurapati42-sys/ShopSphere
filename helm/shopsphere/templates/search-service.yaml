@@ -23,6 +23,7 @@ spec:
         {{- include "shopsphere.selectorLabels" . | nindent 8 }}
     spec:
       terminationGracePeriodSeconds: 30
+      automountServiceAccountToken: false
       securityContext:
         seccompProfile:
           type: RuntimeDefault
