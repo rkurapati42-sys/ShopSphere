@@ -48,7 +48,8 @@ jobs:
           grep -q "name: rabbitmq" /tmp/shopsphere-rendered.yaml
           grep -q "name: search-service" /tmp/shopsphere-rendered.yaml
           grep -q "name: rabbitmq-secret" /tmp/shopsphere-rendered.yaml
-          grep -q "name: shopsphere-search-database-bootstrap" /tmp/shopsphere-rendered.yaml
+          grep -q "name: ensure-search-database" /tmp/shopsphere-rendered.yaml
+          ! grep -q "search-db-bootstrap" /tmp/shopsphere-rendered.yaml
           grep -q "/api/search" /tmp/shopsphere-rendered.yaml
           grep -q "product-to-rabbitmq" /tmp/shopsphere-rendered.yaml
           grep -q "search-to-rabbitmq-and-postgres" /tmp/shopsphere-rendered.yaml
