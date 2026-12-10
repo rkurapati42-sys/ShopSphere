@@ -22,12 +22,25 @@ spec:
         app: product-service
         {{- include "shopsphere.selectorLabels" . | nindent 8 }}
     spec:
+      terminationGracePeriodSeconds: 30
+      securityContext:
+        seccompProfile:
+          type: RuntimeDefault
       nodeSelector:
         {{- toYaml .Values.nodeSelector | nindent 8 }}
       containers:
         - name: product-service
           image: "{{ .Values.product.image.repository }}:{{ .Values.product.image.tag }}"
           imagePullPolicy: {{ .Values.product.image.pullPolicy }}
+          securityContext:
+            runAsNonRoot: true
+            runAsUser: 10001
+            runAsGroup: 10001
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop:
+                - ALL
           ports:
             - name: http
               containerPort: 8080
@@ -83,6 +96,13 @@ spec:
               port: http
             periodSeconds: {{ .Values.product.probes.liveness.periodSeconds }}
             failureThreshold: {{ .Values.product.probes.liveness.failureThreshold }}
+          volumeMounts:
+            - name: tmp
+              mountPath: /tmp
+      volumes:
+        - name: tmp
+          emptyDir:
+            sizeLimit: 64Mi
 ---
 apiVersion: v1
 kind: Service
