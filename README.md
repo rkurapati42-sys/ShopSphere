@@ -1,8 +1,8 @@
 # ShopSphere
 
-A production-style microservices learning project using Spring Boot / Java 21, PostgreSQL, RabbitMQ, React and an unprivileged Nginx frontend.
+A production-style microservices  project using Spring Boot / Java 21, PostgreSQL, RabbitMQ, React and an unprivileged Nginx frontend.
 
-## One-command local startup
+## My Full-stack understanding and implementation 
 
 Requirements: Docker Engine, Docker Compose v2, and `curl` + `openssl` in WSL/Linux.
 
