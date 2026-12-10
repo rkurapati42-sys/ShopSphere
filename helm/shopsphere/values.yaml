@@ -26,7 +26,7 @@ account:
       cpu: 300m
       memory: 384Mi
     limits:
-      cpu: "1"
+      cpu: 750m
       memory: 768Mi
   probes:
     startup:
@@ -35,12 +35,14 @@ account:
       failureThreshold: 72
     readiness:
       periodSeconds: 5
+      timeoutSeconds: 3
       failureThreshold: 3
     liveness:
       periodSeconds: 10
+      timeoutSeconds: 3
       failureThreshold: 3
   pdb:
-    enabled: true
+    enabled: false
     minAvailable: 1
 
 product:
@@ -58,13 +60,18 @@ product:
     usernameKey: DB_USERNAME
     passwordKey: DB_PASSWORD
   messaging:
-    enabled: false
+    enabled: true
+    host: rabbitmq
+    port: 5672
+    secretName: rabbitmq-secret
+    usernameKey: RABBITMQ_DEFAULT_USER
+    passwordKey: RABBITMQ_DEFAULT_PASS
   resources:
     requests:
       cpu: 300m
       memory: 384Mi
     limits:
-      cpu: "1"
+      cpu: 750m
       memory: 768Mi
   probes:
     startup:
@@ -73,13 +80,100 @@ product:
       failureThreshold: 72
     readiness:
       periodSeconds: 5
+      timeoutSeconds: 3
       failureThreshold: 3
     liveness:
       periodSeconds: 10
+      timeoutSeconds: 3
       failureThreshold: 3
   pdb:
-    enabled: true
+    enabled: false
     minAvailable: 1
+
+rabbitmq:
+  enabled: true
+  image:
+    repository: rabbitmq
+    tag: 4-management-alpine
+    pullPolicy: IfNotPresent
+  service:
+    amqpPort: 5672
+    managementPort: 15672
+  auth:
+    secretName: rabbitmq-secret
+    usernameKey: RABBITMQ_DEFAULT_USER
+    passwordKey: RABBITMQ_DEFAULT_PASS
+  persistence:
+    storageClassName: standard
+    size: 2Gi
+  resources:
+    requests:
+      cpu: 250m
+      memory: 320Mi
+    limits:
+      cpu: 500m
+      memory: 640Mi
+  probes:
+    startup:
+      periodSeconds: 10
+      timeoutSeconds: 15
+      failureThreshold: 60
+    readiness:
+      periodSeconds: 10
+      timeoutSeconds: 15
+      failureThreshold: 3
+    liveness:
+      periodSeconds: 20
+      timeoutSeconds: 5
+      failureThreshold: 3
+
+search:
+  enabled: true
+  replicas: 1
+  image:
+    repository: shopsphere/search-service
+    tag: v2
+    pullPolicy: IfNotPresent
+  service:
+    port: 8080
+  database:
+    url: jdbc:postgresql://postgres.shopsphere-data.svc.cluster.local:5432/shopsphere_search
+    secretName: shopsphere-postgres-secret
+    usernameKey: POSTGRES_USER
+    passwordKey: POSTGRES_PASSWORD
+  rabbitmq:
+    host: rabbitmq
+    port: 5672
+    secretName: rabbitmq-secret
+    usernameKey: RABBITMQ_DEFAULT_USER
+    passwordKey: RABBITMQ_DEFAULT_PASS
+  resources:
+    requests:
+      cpu: 150m
+      memory: 192Mi
+    limits:
+      cpu: 300m
+      memory: 384Mi
+  probes:
+    startup:
+      periodSeconds: 5
+      timeoutSeconds: 3
+      failureThreshold: 72
+    readiness:
+      periodSeconds: 5
+      timeoutSeconds: 3
+      failureThreshold: 3
+    liveness:
+      periodSeconds: 10
+      timeoutSeconds: 3
+      failureThreshold: 3
+  pdb:
+    enabled: false
+    minAvailable: 1
+  databaseBootstrap:
+    enabled: true
+    image: postgres:17-alpine
+    backoffLimit: 5
 
 frontend:
   enabled: true
@@ -97,7 +191,7 @@ frontend:
       cpu: 50m
       memory: 64Mi
     limits:
-      cpu: 250m
+      cpu: 200m
       memory: 128Mi
   pdb:
     enabled: true
@@ -124,6 +218,10 @@ ingress:
     - path: /api/products
       pathType: Prefix
       service: product-service
+      port: 8080
+    - path: /api/search
+      pathType: Prefix
+      service: search-service
       port: 8080
     - path: /
       pathType: Prefix
