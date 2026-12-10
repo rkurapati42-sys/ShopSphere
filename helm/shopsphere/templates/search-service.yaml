@@ -23,14 +23,11 @@ spec:
         {{- include "shopsphere.selectorLabels" . | nindent 8 }}
     spec:
       terminationGracePeriodSeconds: 30
-      automountServiceAccountToken: false
-      terminationGracePeriodSeconds: 30
       securityContext:
         seccompProfile:
           type: RuntimeDefault
       nodeSelector:
         {{- toYaml .Values.nodeSelector | nindent 8 }}
-      automountServiceAccountToken: false
       initContainers:
         - name: ensure-search-database
           image: postgres:17-alpine
