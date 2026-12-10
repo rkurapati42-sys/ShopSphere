@@ -8,6 +8,11 @@ metadata:
     {{- include "shopsphere.labels" . | nindent 4 }}
 spec:
   replicas: {{ .Values.product.replicas }}
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxSurge: 0
+      maxUnavailable: 1
   selector:
     matchLabels:
       app: product-service
@@ -42,28 +47,38 @@ spec:
                   key: {{ .Values.product.database.passwordKey }}
             - name: SHOPSPHERE_MESSAGING_ENABLED
               value: {{ .Values.product.messaging.enabled | toString | quote }}
-            - name: MANAGEMENT_HEALTH_RABBIT_ENABLED
-              value: "false"
-            - name: SPRING_RABBITMQ_DYNAMIC
-              value: "false"
+            - name: RABBITMQ_HOST
+              value: {{ .Values.product.messaging.host | quote }}
+            - name: RABBITMQ_PORT
+              value: {{ .Values.product.messaging.port | quote }}
+            - name: RABBITMQ_USERNAME
+              valueFrom:
+                secretKeyRef:
+                  name: {{ .Values.product.messaging.secretName }}
+                  key: {{ .Values.product.messaging.usernameKey }}
+            - name: RABBITMQ_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: {{ .Values.product.messaging.secretName }}
+                  key: {{ .Values.product.messaging.passwordKey }}
           resources:
             {{- toYaml .Values.product.resources | nindent 12 }}
           startupProbe:
             httpGet:
-              path: /actuator/health
+              path: /actuator/health/liveness
               port: http
             periodSeconds: {{ .Values.product.probes.startup.periodSeconds }}
             timeoutSeconds: {{ .Values.product.probes.startup.timeoutSeconds }}
             failureThreshold: {{ .Values.product.probes.startup.failureThreshold }}
           readinessProbe:
             httpGet:
-              path: /actuator/health
+              path: /actuator/health/readiness
               port: http
             periodSeconds: {{ .Values.product.probes.readiness.periodSeconds }}
             failureThreshold: {{ .Values.product.probes.readiness.failureThreshold }}
           livenessProbe:
             httpGet:
-              path: /actuator/health
+              path: /actuator/health/liveness
               port: http
             periodSeconds: {{ .Values.product.probes.liveness.periodSeconds }}
             failureThreshold: {{ .Values.product.probes.liveness.failureThreshold }}
