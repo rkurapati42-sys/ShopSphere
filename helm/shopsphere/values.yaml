@@ -170,13 +170,6 @@ search:
   pdb:
     enabled: false
     minAvailable: 1
-  pdb:
-    enabled: false
-    minAvailable: 1
-  databaseBootstrap:
-    enabled: true
-    image: postgres:17-alpine
-    backoffLimit: 5
 
 frontend:
   enabled: true
