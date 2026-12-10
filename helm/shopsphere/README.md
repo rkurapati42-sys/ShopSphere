@@ -32,7 +32,7 @@ These Secrets must exist in the `shopsphere` namespace before installation:
 | `account-service-secret` | `DB_USERNAME`, `DB_PASSWORD`, `JWT_SECRET` | Account |
 | `product-service-secret` | `DB_USERNAME`, `DB_PASSWORD` | Product |
 | `rabbitmq-secret` | `RABBITMQ_DEFAULT_USER`, `RABBITMQ_DEFAULT_PASS` | RabbitMQ, Product, Search |
-| `shopsphere-postgres-secret` | `POSTGRES_USER`, `POSTGRES_PASSWORD` | Search DB bootstrap and Search |
+| `shopsphere-postgres-secret` | `POSTGRES_USER`, `POSTGRES_PASSWORD` | Search database initialization and Search |
 
 The `shopsphere-postgres-secret` used by the application namespace is a Secret copy of the credentials held in `shopsphere-data`. Keep the copies synchronized during credential rotation. Never commit secret values or place them in Helm values.
 
@@ -64,7 +64,7 @@ helm lint --strict ./helm/shopsphere
 helm template shopsphere ./helm/shopsphere --namespace shopsphere > /tmp/shopsphere-rendered.yaml
 ```
 
-Review that the rendered manifest includes RabbitMQ, Search, `/api/search`, the outbox-enabled Product configuration, the Search DB bootstrap Job, and all broker/database NetworkPolicies.
+Review that the rendered manifest includes RabbitMQ, Search, `/api/search`, the outbox-enabled Product configuration, the Search DB init container, and all broker/database NetworkPolicies.
 
 ## Preflight and adopt existing resources
 
