@@ -86,6 +86,106 @@ spec:
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
 metadata:
+  name: product-to-rabbitmq
+  labels:
+    {{- include "shopsphere.labels" . | nindent 4 }}
+spec:
+  podSelector:
+    matchLabels:
+      app: product-service
+  policyTypes:
+    - Egress
+  egress:
+    - to:
+        - podSelector:
+            matchLabels:
+              app: rabbitmq
+      ports:
+        - protocol: TCP
+          port: 5672
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: search-to-rabbitmq-and-postgres
+  labels:
+    {{- include "shopsphere.labels" . | nindent 4 }}
+spec:
+  podSelector:
+    matchLabels:
+      app: search-service
+  policyTypes:
+    - Egress
+  egress:
+    - to:
+        - podSelector:
+            matchLabels:
+              app: rabbitmq
+      ports:
+        - protocol: TCP
+          port: 5672
+    - to:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: {{ .Values.networkPolicies.databaseNamespace }}
+          podSelector:
+            matchLabels:
+              {{- toYaml .Values.networkPolicies.databasePodLabels | nindent 14 }}
+      ports:
+        - protocol: TCP
+          port: 5432
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: rabbitmq-from-product-and-search
+  labels:
+    {{- include "shopsphere.labels" . | nindent 4 }}
+spec:
+  podSelector:
+    matchLabels:
+      app: rabbitmq
+  policyTypes:
+    - Ingress
+  ingress:
+    - from:
+        - podSelector:
+            matchLabels:
+              app: product-service
+        - podSelector:
+            matchLabels:
+              app: search-service
+      ports:
+        - protocol: TCP
+          port: 5672
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: search-db-bootstrap-to-postgres
+  labels:
+    {{- include "shopsphere.labels" . | nindent 4 }}
+spec:
+  podSelector:
+    matchLabels:
+      app: search-db-bootstrap
+  policyTypes:
+    - Egress
+  egress:
+    - to:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: {{ .Values.networkPolicies.databaseNamespace }}
+          podSelector:
+            matchLabels:
+              {{- toYaml .Values.networkPolicies.databasePodLabels | nindent 14 }}
+      ports:
+        - protocol: TCP
+          port: 5432
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
   name: ingress-controller-to-frontend
   labels:
     {{- include "shopsphere.labels" . | nindent 4 }}
@@ -141,6 +241,30 @@ spec:
   podSelector:
     matchLabels:
       app: product-service
+  policyTypes:
+    - Ingress
+  ingress:
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: {{ .Values.networkPolicies.ingressNamespace }}
+          podSelector:
+            matchLabels:
+              {{- toYaml .Values.networkPolicies.ingressControllerLabels | nindent 14 }}
+      ports:
+        - protocol: TCP
+          port: 8080
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: ingress-controller-to-search
+  labels:
+    {{- include "shopsphere.labels" . | nindent 4 }}
+spec:
+  podSelector:
+    matchLabels:
+      app: search-service
   policyTypes:
     - Ingress
   ingress:
