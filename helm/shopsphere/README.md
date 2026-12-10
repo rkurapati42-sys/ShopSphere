@@ -9,7 +9,7 @@ This chart deploys the ShopSphere application layer into the existing `shopspher
 - Search Service (HTTP API and RabbitMQ consumer)
 - Search init container that creates the Search database idempotently before the API starts
 - Default-deny, DNS, ingress, PostgreSQL, RabbitMQ, and service-to-service NetworkPolicies
-- PodDisruptionBudgets where replica counts support them
+- PodDisruptionBudgets for Frontend, Account, Product, Search, and RabbitMQ
 
 ## Event-driven product search
 
@@ -53,7 +53,7 @@ RabbitMQ currently runs as a **single-node broker** in this Minikube profile. Pe
 
 ## Resource sizing for this Minikube profile
 
-Default requests and limits are intentionally sized to fit the existing `shopsphere-quota` (1.5 CPU / 1500Mi requests and 3 CPU / 3Gi limits), including the Search database init container. This is a constrained lab profile, not a production capacity recommendation. Scale only after measuring pod usage and updating ResourceQuota and node capacity together.
+Default requests and limits are intentionally sized to fit the existing `shopsphere-quota` (1.5 CPU / 1500Mi requests and 3 CPU / 3Gi limits), including the Search database init container. This is a constrained lab profile, not a production capacity recommendation. Scale only after measuring pod usage and updating ResourceQuota and node capacity together. The single-replica PDBs intentionally block voluntary eviction of those pods; add healthy replicas before draining their nodes.
 
 ## Validate locally
 
