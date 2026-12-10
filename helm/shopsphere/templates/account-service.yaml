@@ -85,6 +85,7 @@ spec:
               path: /actuator/health/liveness
               port: http
             periodSeconds: {{ .Values.account.probes.liveness.periodSeconds }}
+            timeoutSeconds: {{ .Values.account.probes.liveness.timeoutSeconds }}
             failureThreshold: {{ .Values.account.probes.liveness.failureThreshold }}
           volumeMounts:
             - name: tmp
