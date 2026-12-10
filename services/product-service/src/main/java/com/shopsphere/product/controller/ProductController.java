@@ -5,7 +5,7 @@ import com.shopsphere.product.entity.Product;
 import com.shopsphere.product.events.ProductEvent;
 import com.shopsphere.product.repository.ProductRepository;
 import jakarta.validation.Valid;
-import org.springframework.context.ApplicationEventPublisher;
+import com.shopsphere.product.outbox.ProductEventOutboxService;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.transaction.annotation.Transactional;
@@ -17,11 +17,11 @@ import java.util.Map;
 @RequestMapping("/api/products")
 public class ProductController {
     private final ProductRepository repository;
-    private final ApplicationEventPublisher events;
+    private final ProductEventOutboxService outbox;
 
-    public ProductController(ProductRepository repository, ApplicationEventPublisher events) {
+    public ProductController(ProductRepository repository, ProductEventOutboxService outbox) {
         this.repository = repository;
-        this.events = events;
+        this.outbox = outbox;
     }
 
     @PostMapping
