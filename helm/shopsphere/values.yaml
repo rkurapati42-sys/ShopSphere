@@ -87,7 +87,7 @@ product:
       timeoutSeconds: 3
       failureThreshold: 3
   pdb:
-    enabled: false
+    enabled: true
     minAvailable: 1
 
 rabbitmq:
@@ -171,7 +171,7 @@ search:
       timeoutSeconds: 3
       failureThreshold: 3
   pdb:
-    enabled: false
+    enabled: true
     minAvailable: 1
 
 frontend:
