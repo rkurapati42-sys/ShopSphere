@@ -8,11 +8,13 @@ import org.springframework.amqp.core.MessageDeliveryMode;
 import org.springframework.amqp.core.MessageProperties;
 import org.springframework.amqp.rabbit.core.RabbitTemplate;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.event.TransactionPhase;
 import org.springframework.transaction.event.TransactionalEventListener;
 
 @Component
+@ConditionalOnProperty(prefix = "shopsphere.messaging", name = "enabled", havingValue = "true", matchIfMissing = true)
 public class ProductEventPublisher {
     private static final Logger log = LoggerFactory.getLogger(ProductEventPublisher.class);
     private final RabbitTemplate rabbitTemplate;
